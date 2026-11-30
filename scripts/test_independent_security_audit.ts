@@ -176,7 +176,7 @@ async function runRigorousValidation() {
     const sessionToken = await signJWT({
       userId: user.id,
       email: user.email,
-      tokenVersion: user.tokenVersion,
+      tokenVersion: (user as any).tokenVersion ?? 1,
     });
 
     // 3.1 Verify active token passes verification
@@ -216,7 +216,7 @@ async function runRigorousValidation() {
     const token2 = await signJWT({
       userId: user.id,
       email: user.email,
-      tokenVersion: user.tokenVersion,
+      tokenVersion: (user as any).tokenVersion ?? 1,
     });
     const validBeforePasswordChange = await verifyJWT(token2);
     assert(Boolean(validBeforePasswordChange), 'Second token is valid before password reset');
