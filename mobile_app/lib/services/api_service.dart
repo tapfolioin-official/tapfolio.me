@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/api/api_client.dart';
 import '../core/api/api_endpoints.dart';
+import '../core/api/security_service.dart';
 import '../core/storage/local_storage.dart';
 import '../core/storage/offline_cache.dart';
 import '../core/storage/cache_keys.dart';
@@ -587,15 +588,30 @@ class ApiService {
         headers['Authorization'] = 'Bearer $token';
         headers['X-Pertap-Token'] = token;
       }
-      request.headers.addAll(headers);
 
       final bytes = base64Decode(base64Image);
       request.files.add(
         http.MultipartFile.fromBytes('file', bytes, filename: 'avatar.png'),
       );
 
+      final nonce = TransactionSecurityService.generateNonce();
+      final securityHeaders = TransactionSecurityService.signRequest(
+        method: 'POST',
+        path: url.toString(),
+        body: bytes,
+        explicitNonce: nonce,
+      );
+      headers.addAll(securityHeaders);
+      request.headers.addAll(headers);
+
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
+
+      TransactionSecurityService.verifyResponseIntegrity(
+        response: response,
+        requestNonce: nonce,
+        endpointPath: ApiEndpoints.upload,
+      );
 
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 &&

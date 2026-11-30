@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { withTransactionSecurity } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
+export const GET = withTransactionSecurity(async (
   request: Request,
   { params }: { params: Promise<{ token: string }> }
-) {
+) => {
   try {
     const { token } = await params;
     if (!token) {
@@ -101,4 +102,4 @@ export async function GET(
     console.error('[API/CARDS/PUBLIC] error:', error);
     return NextResponse.json({ error: 'Failed to resolve public card.' }, { status: 500 });
   }
-}
+});

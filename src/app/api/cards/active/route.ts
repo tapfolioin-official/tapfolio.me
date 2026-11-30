@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyJWT } from '@/lib/auth';
 import { ensureUserHasActiveCard } from '@/lib/cards';
+import { withTransactionSecurity } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     let token = cookieStore.get('pertap_jwt')?.value;
@@ -39,4 +40,4 @@ export async function GET(request: Request) {
     console.error('[API/CARDS/ACTIVE] GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch active card.' }, { status: 500 });
   }
-}
+});

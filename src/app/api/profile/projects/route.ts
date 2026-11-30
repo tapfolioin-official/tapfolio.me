@@ -2,10 +2,25 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
-async function getProfileFromSession() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('pertap_jwt')?.value;
+async function getProfileFromSession(request?: Request) {
+  let token: string | undefined;
+  if (request) {
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+    if (!token) {
+      token = request.headers.get('x-pertap-token') || undefined;
+    }
+  }
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get('pertap_jwt')?.value;
+    } catch (_) {}
+  }
   if (!token) return null;
 
   const payload = await verifyJWT(token);
@@ -16,9 +31,9 @@ async function getProfileFromSession() {
   });
 }
 
-export async function GET() {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
-    const profile = await getProfileFromSession();
+    const profile = await getProfileFromSession(request);
     if (!profile) {
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
@@ -33,11 +48,11 @@ export async function GET() {
     console.error('List projects error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
-    const profile = await getProfileFromSession();
+    const profile = await getProfileFromSession(request);
     if (!profile) {
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
@@ -165,11 +180,11 @@ export async function POST(request: Request) {
     console.error('Save project error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(request: Request) {
+export const DELETE = withTransactionSecurity(async (request: Request) => {
   try {
-    const profile = await getProfileFromSession();
+    const profile = await getProfileFromSession(request);
     if (!profile) {
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
@@ -193,4 +208,4 @@ export async function DELETE(request: Request) {
     console.error('Delete project error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const username = searchParams.get('username')?.trim().toLowerCase();
@@ -41,8 +42,21 @@ export async function GET(request: Request) {
     let connectionStatus: string | null = null;
     let connectionId: number | null = null;
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get('pertap_jwt')?.value;
+    let token: string | undefined;
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+    if (!token) {
+      token = request.headers.get('x-pertap-token') || undefined;
+    }
+    if (!token) {
+      try {
+        const cookieStore = await cookies();
+        token = cookieStore.get('pertap_jwt')?.value;
+      } catch (_) {}
+    }
+
     if (token) {
       const payload = await verifyJWT(token);
       if (payload && payload.userId !== profile.userId) {
@@ -86,4 +100,4 @@ export async function GET(request: Request) {
     console.error('Connection lookup error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

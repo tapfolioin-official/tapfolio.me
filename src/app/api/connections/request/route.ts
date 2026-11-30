@@ -4,13 +4,26 @@ import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
 import { createNotification } from '@/lib/notifications';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   const requestId = Math.random().toString(36).substring(7);
   console.log(`[CONN-REQ][${requestId}] Connection request received.`);
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('pertap_jwt')?.value;
+    let token: string | undefined;
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+    if (!token) {
+      token = request.headers.get('x-pertap-token') || undefined;
+    }
+    if (!token) {
+      try {
+        const cookieStore = await cookies();
+        token = cookieStore.get('pertap_jwt')?.value;
+      } catch (_) {}
+    }
     if (!token) {
       console.warn(`[CONN-REQ][${requestId}] Request failed: Not authenticated (missing token).`);
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
@@ -149,4 +162,4 @@ export async function POST(request: Request) {
     console.error(`[CONN-REQ][${requestId}] Unexpected error:`, error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

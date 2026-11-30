@@ -91,14 +91,9 @@ export async function deriveHandshakeKey(handshakeToken: string): Promise<string
 
 /**
  * Resolves the appropriate transaction signing secret for an incoming request.
+ * Derives keys deterministically using server secrets; never trusts client-supplied secrets.
  */
 export async function resolveRequestSecret(request: Request | NextRequest): Promise<string> {
-  // Check if middleware already verified and attached the matched secret internally
-  const verifiedSecret = request.headers.get('x-pertap-verified-secret');
-  if (verifiedSecret && verifiedSecret.trim().length > 0) {
-    return verifiedSecret.trim();
-  }
-
   // 1. Session-based key derivation (authenticated mobile requests)
   let token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) {
@@ -287,9 +282,8 @@ export function generateSecureNonce(): string {
  * Detects whether an incoming HTTP request originated from a mobile application client.
  */
 export function isMobileRequest(request: Request | NextRequest): boolean {
-  if (request.headers.get('x-pertap-is-mobile') === 'true') {
-    return true;
-  }
+  // Mobile client identity is established by mobile client header prefix or presence of transaction signature.
+  // Never trust client-supplied 'x-pertap-is-mobile' directly without signature or client identifier.
   const client = request.headers.get('x-pertap-client');
   if (client && client.toLowerCase().startsWith('mobile-')) {
     return true;
@@ -347,11 +341,8 @@ export async function signServerResponse(
     request.headers.get('x-pertap-nonce') ||
     generateSecureNonce();
 
-  // Resolve secret: explicit -> verified internal header -> resolveRequestSecret
-  const secret =
-    explicitSecret ||
-    request.headers.get('x-pertap-verified-secret') ||
-    (await resolveRequestSecret(request));
+  // Resolve secret: explicit -> resolveRequestSecret (deterministic server-side derivation)
+  const secret = explicitSecret || (await resolveRequestSecret(request));
 
   // Extract exact response body text
   let bodyText = '';

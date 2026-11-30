@@ -3,11 +3,26 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
 import { DEFAULT_THEME_SETTINGS, sanitizeCustomCss } from '@/lib/theme';
+import { withTransactionSecurity } from '@/lib/security';
 
-// Helper to authenticate the user and get their ID
-async function getAuthenticatedUserId() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('pertap_jwt')?.value;
+// Helper to authenticate the user and get their ID (supports Cookies, Authorization Bearer, and X-Pertap-Token)
+async function getAuthenticatedUserId(request?: Request) {
+  let token: string | undefined;
+  if (request) {
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+    if (!token) {
+      token = request.headers.get('x-pertap-token') || undefined;
+    }
+  }
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get('pertap_jwt')?.value;
+    } catch (_) {}
+  }
   if (!token) return null;
 
   const payload = await verifyJWT(token);
@@ -16,9 +31,9 @@ async function getAuthenticatedUserId() {
 
 // GET /api/profile/theme
 // Fetches the user's active theme or initializes one if none exists.
-export async function GET() {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
-    const userId = await getAuthenticatedUserId();
+    const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
     }
@@ -44,13 +59,13 @@ export async function GET() {
     console.error('GET /api/profile/theme error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
 // POST /api/profile/theme
 // Creates a new theme.
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
-    const userId = await getAuthenticatedUserId();
+    const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
     }
@@ -88,13 +103,13 @@ export async function POST(request: Request) {
     console.error('POST /api/profile/theme error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
 // PUT /api/profile/theme
 // Updates the user's active/specified theme settings.
-export async function PUT(request: Request) {
+export const PUT = withTransactionSecurity(async (request: Request) => {
   try {
-    const userId = await getAuthenticatedUserId();
+    const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
     }
@@ -151,13 +166,13 @@ export async function PUT(request: Request) {
     console.error('PUT /api/profile/theme error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
 // DELETE /api/profile/theme
 // Resets / deletes the specified theme.
-export async function DELETE(request: Request) {
+export const DELETE = withTransactionSecurity(async (request: Request) => {
   try {
-    const userId = await getAuthenticatedUserId();
+    const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
     }
@@ -210,4 +225,4 @@ export async function DELETE(request: Request) {
     console.error('DELETE /api/profile/theme error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

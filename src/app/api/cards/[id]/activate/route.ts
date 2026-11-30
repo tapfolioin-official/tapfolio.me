@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyJWT } from '@/lib/auth';
 import { setActiveCardAtomic } from '@/lib/cards';
+import { withTransactionSecurity } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(
+export const POST = withTransactionSecurity(async (
   request: Request,
   { params }: { params: Promise<{ id: string }> }
-) {
+) => {
   try {
     const { id } = await params;
     const cookieStore = await cookies();
@@ -47,4 +48,4 @@ export async function POST(
     }
     return NextResponse.json({ error: 'Failed to activate card.' }, { status: 500 });
   }
-}
+});

@@ -2,10 +2,25 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
-async function getAuthenticatedUserId() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('pertap_jwt')?.value;
+async function getAuthenticatedUserId(request?: Request) {
+  let token: string | undefined;
+  if (request) {
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+    if (!token) {
+      token = request.headers.get('x-pertap-token') || undefined;
+    }
+  }
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get('pertap_jwt')?.value;
+    } catch (_) {}
+  }
   if (!token) return null;
 
   const payload = await verifyJWT(token);
@@ -14,7 +29,7 @@ async function getAuthenticatedUserId() {
 
 // GET /api/profile/theme/marketplace
 // Lists all themes in the marketplace (trending and newest).
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const filter = searchParams.get('filter') || 'trending'; // trending | newest
@@ -37,13 +52,13 @@ export async function GET(request: Request) {
     console.error('Marketplace GET error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
 // POST /api/profile/theme/marketplace
 // Handles publish, like, and install operations.
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
-    const userId = await getAuthenticatedUserId();
+    const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
     }
@@ -127,13 +142,13 @@ export async function POST(request: Request) {
     console.error('Marketplace POST error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
 // DELETE /api/profile/theme/marketplace?themeId=xxx
 // Removes a marketplace theme — only the owner can delete.
-export async function DELETE(request: Request) {
+export const DELETE = withTransactionSecurity(async (request: Request) => {
   try {
-    const userId = await getAuthenticatedUserId();
+    const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
     }
@@ -166,4 +181,4 @@ export async function DELETE(request: Request) {
     console.error('Marketplace DELETE error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { calculateProfileScore } from '@/lib/score';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const { profileId } = await request.json();
 
@@ -54,4 +55,4 @@ export async function POST(request: Request) {
     console.error('Tap count error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

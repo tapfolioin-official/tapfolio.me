@@ -280,12 +280,14 @@ export async function middleware(request: NextRequest) {
   }
 
   const requestHeaders = new Headers(request.headers);
+  // Strip untrusted internal context headers that an external attacker might attempt to inject
+  requestHeaders.delete('x-pertap-verified-secret');
+  requestHeaders.delete('x-pertap-verified-nonce');
+  requestHeaders.delete('x-pertap-is-mobile');
+
   if (mobileVerification?.valid) {
     if (mobileVerification.nonce) {
       requestHeaders.set('x-pertap-verified-nonce', mobileVerification.nonce);
-    }
-    if (mobileVerification.resolvedSecret) {
-      requestHeaders.set('x-pertap-verified-secret', mobileVerification.resolvedSecret);
     }
     requestHeaders.set('x-pertap-is-mobile', 'true');
   }

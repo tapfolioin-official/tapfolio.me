@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { withTransactionSecurity } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
+export const GET = withTransactionSecurity(async (
   request: Request,
   { params }: { params: Promise<{ username: string }> }
-) {
+) => {
   try {
     const { username } = await params;
     if (!username) {
@@ -169,4 +170,4 @@ export async function GET(
     console.error('API Profile Lookup Error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

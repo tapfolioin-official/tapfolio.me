@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
+export const GET = withTransactionSecurity(async (
   request: Request,
   { params }: { params: Promise<{ id: string }> }
-) {
+) => {
   try {
     const { id } = await params;
     const cookieStore = await cookies();
@@ -45,12 +46,12 @@ export async function GET(
     console.error('[API/CARDS/[id]] GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch card.' }, { status: 500 });
   }
-}
+});
 
-export async function PATCH(
+export const PATCH = withTransactionSecurity(async (
   request: Request,
   { params }: { params: Promise<{ id: string }> }
-) {
+) => {
   try {
     const { id } = await params;
     const cookieStore = await cookies();
@@ -116,12 +117,12 @@ export async function PATCH(
     console.error('[API/CARDS/[id]] PATCH error:', error);
     return NextResponse.json({ error: 'Failed to update card.' }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(
+export const DELETE = withTransactionSecurity(async (
   request: Request,
   { params }: { params: Promise<{ id: string }> }
-) {
+) => {
   try {
     const { id } = await params;
     const cookieStore = await cookies();
@@ -205,4 +206,4 @@ export async function DELETE(
     console.error('[API/CARDS/[id]] DELETE error:', error);
     return NextResponse.json({ error: 'Failed to delete card.' }, { status: 500 });
   }
-}
+});
