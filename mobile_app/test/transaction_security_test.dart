@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 void main() {
   setUp(() {
     TransactionSecurityService.clearSessionKeys();
+    TransactionSecurityService.resetReplayCache();
   });
 
   group('1. Request Signing & Payload Hashing Tests', () {
@@ -76,17 +77,17 @@ void main() {
   group('3. Response Integrity Verification Tests', () {
     const testKey = 'test_key_secret_2026_abcdef123456';
     const nonce = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
-    const timestamp = '1715000000000';
+    final freshTimestamp = DateTime.now().millisecondsSinceEpoch.toString();
     const statusCode = 200;
 
     test('Valid response signature passes verification cleanly', () {
       TransactionSecurityService.setSessionKey(testKey);
 
-      const responseBody = '{"success":true}';
+      const responseBody = '{"success":true,"user":{"id":1,"name":"Nibras"}}';
       final bodyHash = TransactionSecurityService.computeBodyHash(responseBody);
       final authenticSignature = TransactionSecurityService.computeResponseSignature(
         statusCode: statusCode,
-        timestamp: timestamp,
+        timestamp: freshTimestamp,
         nonce: nonce,
         bodyHash: bodyHash,
         explicitKey: testKey,
@@ -96,8 +97,9 @@ void main() {
         responseBody,
         statusCode,
         headers: {
-          'x-pertap-response-timestamp': timestamp,
+          'x-pertap-response-timestamp': freshTimestamp,
           'x-pertap-response-signature': authenticSignature,
+          'x-pertap-nonce': nonce,
         },
       );
 
@@ -105,9 +107,79 @@ void main() {
         () => TransactionSecurityService.verifyResponseIntegrity(
           response: response,
           requestNonce: nonce,
+          endpointPath: '/api/auth/login',
           explicitKey: testKey,
         ),
         returnsNormally,
+      );
+    });
+
+    test('Missing response signature on required endpoint throws SecurityException', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      final response = http.Response(
+        '{"success":true}',
+        statusCode,
+        headers: {
+          'x-pertap-response-timestamp': freshTimestamp,
+        },
+      );
+
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.message,
+          'message',
+          contains('Missing required cryptographic response signature'),
+        )),
+      );
+    });
+
+    test('Missing response signature on explicitly unsigned endpoint (/api/version) passes cleanly', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      final response = http.Response(
+        '{"version":"1.0.0"}',
+        statusCode,
+        headers: {},
+      );
+
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/version',
+          explicitKey: testKey,
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('Empty response signature throws SecurityException', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      final response = http.Response(
+        '{"success":true}',
+        statusCode,
+        headers: {
+          'x-pertap-response-timestamp': freshTimestamp,
+          'x-pertap-response-signature': '   ',
+        },
+      );
+
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/me',
+          explicitKey: testKey,
+        ),
+        throwsA(isA<SecurityException>()),
       );
     });
 
@@ -118,7 +190,7 @@ void main() {
       final originalBodyHash = TransactionSecurityService.computeBodyHash(originalBody);
       final authenticSignature = TransactionSecurityService.computeResponseSignature(
         statusCode: statusCode,
-        timestamp: timestamp,
+        timestamp: freshTimestamp,
         nonce: nonce,
         bodyHash: originalBodyHash,
         explicitKey: testKey,
@@ -130,8 +202,9 @@ void main() {
         tamperedBody,
         statusCode,
         headers: {
-          'x-pertap-response-timestamp': timestamp,
+          'x-pertap-response-timestamp': freshTimestamp,
           'x-pertap-response-signature': authenticSignature,
+          'x-pertap-nonce': nonce,
         },
       );
 
@@ -139,21 +212,39 @@ void main() {
         () => TransactionSecurityService.verifyResponseIntegrity(
           response: tamperedResponse,
           requestNonce: nonce,
+          endpointPath: '/api/profile',
           explicitKey: testKey,
         ),
-        throwsA(isA<SecurityException>()),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.message,
+          'message',
+          contains('Server response cryptographic signature verification failed'),
+        )),
       );
     });
 
-    test('Tampered response signature throws SecurityException', () {
+    test('Modified status code causes signature verification failure', () {
       TransactionSecurityService.setSessionKey(testKey);
 
+      const responseBody = '{"error":"Unauthorized"}';
+      final bodyHash = TransactionSecurityService.computeBodyHash(responseBody);
+      // Signature signed for status 401
+      final authenticSignature = TransactionSecurityService.computeResponseSignature(
+        statusCode: 401,
+        timestamp: freshTimestamp,
+        nonce: nonce,
+        bodyHash: bodyHash,
+        explicitKey: testKey,
+      );
+
+      // MITM attacker tampers with status code to 200
       final tamperedResponse = http.Response(
-        '{"success":true}',
-        statusCode,
+        responseBody,
+        200,
         headers: {
-          'x-pertap-response-timestamp': timestamp,
-          'x-pertap-response-signature': 'badbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadb',
+          'x-pertap-response-timestamp': freshTimestamp,
+          'x-pertap-response-signature': authenticSignature,
+          'x-pertap-nonce': nonce,
         },
       );
 
@@ -161,35 +252,195 @@ void main() {
         () => TransactionSecurityService.verifyResponseIntegrity(
           response: tamperedResponse,
           requestNonce: nonce,
+          endpointPath: '/api/auth/login',
           explicitKey: testKey,
         ),
         throwsA(isA<SecurityException>()),
       );
     });
 
-    test('Tampered response with wrong nonce throws SecurityException', () {
+    test('Missing response timestamp throws SecurityException', () {
       TransactionSecurityService.setSessionKey(testKey);
 
       final response = http.Response(
         '{"success":true}',
         statusCode,
         headers: {
-          'x-pertap-response-timestamp': timestamp,
-          'x-pertap-response-signature':
-              TransactionSecurityService.signRequest(
-            method: '200',
-            path: timestamp,
-            body: null,
-            explicitNonce: 'DIFFERENT_NONCE_0000000000000000',
-            explicitKey: testKey,
-          )['X-Pertap-Signature']!,
+          'x-pertap-response-signature': 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
         },
       );
 
       expect(
         () => TransactionSecurityService.verifyResponseIntegrity(
           response: response,
-          requestNonce: nonce, // original request nonce does not match
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.message,
+          'message',
+          contains('Missing required cryptographic response timestamp header'),
+        )),
+      );
+    });
+
+    test('Expired response timestamp (> 5 minutes clock skew) throws SecurityException', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      final expiredTimestamp = (DateTime.now().millisecondsSinceEpoch - 10 * 60 * 1000).toString();
+      const responseBody = '{"success":true}';
+      final bodyHash = TransactionSecurityService.computeBodyHash(responseBody);
+      final signature = TransactionSecurityService.computeResponseSignature(
+        statusCode: statusCode,
+        timestamp: expiredTimestamp,
+        nonce: nonce,
+        bodyHash: bodyHash,
+        explicitKey: testKey,
+      );
+
+      final response = http.Response(
+        responseBody,
+        statusCode,
+        headers: {
+          'x-pertap-response-timestamp': expiredTimestamp,
+          'x-pertap-response-signature': signature,
+        },
+      );
+
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.message,
+          'message',
+          contains('timestamp expired or device clock skewed'),
+        )),
+      );
+    });
+
+    test('Echoed response nonce mismatch throws SecurityException', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      const responseBody = '{"success":true}';
+      final bodyHash = TransactionSecurityService.computeBodyHash(responseBody);
+      final signature = TransactionSecurityService.computeResponseSignature(
+        statusCode: statusCode,
+        timestamp: freshTimestamp,
+        nonce: nonce,
+        bodyHash: bodyHash,
+        explicitKey: testKey,
+      );
+
+      final response = http.Response(
+        responseBody,
+        statusCode,
+        headers: {
+          'x-pertap-response-timestamp': freshTimestamp,
+          'x-pertap-response-signature': signature,
+          'x-pertap-nonce': 'WRONG_NONCE_0000000000000000000',
+        },
+      );
+
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.message,
+          'message',
+          contains('Cryptographic response nonce mismatch'),
+        )),
+      );
+    });
+
+    test('Replayed response signature throws SecurityException (Anti-Replay protection)', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      const responseBody = '{"success":true}';
+      final bodyHash = TransactionSecurityService.computeBodyHash(responseBody);
+      final authenticSignature = TransactionSecurityService.computeResponseSignature(
+        statusCode: statusCode,
+        timestamp: freshTimestamp,
+        nonce: nonce,
+        bodyHash: bodyHash,
+        explicitKey: testKey,
+      );
+
+      final response = http.Response(
+        responseBody,
+        statusCode,
+        headers: {
+          'x-pertap-response-timestamp': freshTimestamp,
+          'x-pertap-response-signature': authenticSignature,
+          'x-pertap-nonce': nonce,
+        },
+      );
+
+      // First processing must succeed cleanly
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        returnsNormally,
+      );
+
+      // Exact second replay of the same response signature must be rejected immediately!
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.message,
+          'message',
+          contains('Replay attack detected'),
+        )),
+      );
+    });
+
+    test('Strictly rejects empty-body fallback when response body is non-empty', () {
+      TransactionSecurityService.setSessionKey(testKey);
+
+      // Server proxy mistakenly signs with empty body hash
+      const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+      final emptyBodySignature = TransactionSecurityService.computeResponseSignature(
+        statusCode: statusCode,
+        timestamp: freshTimestamp,
+        nonce: nonce,
+        bodyHash: emptyHash,
+        explicitKey: testKey,
+      );
+
+      // Response actually has a non-empty body
+      final response = http.Response(
+        '{"user":{"id":42,"role":"admin"}}',
+        statusCode,
+        headers: {
+          'x-pertap-response-timestamp': freshTimestamp,
+          'x-pertap-response-signature': emptyBodySignature,
+          'x-pertap-nonce': nonce,
+        },
+      );
+
+      // Must strictly REJECT empty-body signature for non-empty response
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
           explicitKey: testKey,
         ),
         throwsA(isA<SecurityException>()),

@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
 // GET /api/notifications — fetch all notifications for the current user
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -87,4 +88,4 @@ export async function GET(request: Request) {
     console.error('[NOTIFICATIONS] GET error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

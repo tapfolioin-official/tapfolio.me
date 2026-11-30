@@ -17,6 +17,7 @@ import {
   computeHmacSha256,
   computeSha256,
   deriveSessionKey,
+  signServerResponse,
 } from '../src/lib/security';
 import crypto from 'crypto';
 
@@ -367,7 +368,9 @@ async function runWebSecurityTests() {
       body: payload,
     });
 
-    const resMobile = await middleware(reqMobile);
+    const resMiddleware = await middleware(reqMobile);
+    // Downstream route handlers sign the final response with signServerResponse:
+    const resMobile = await signServerResponse(reqMobile, resMiddleware);
     if (resMobile.headers.get('X-Pertap-Response-Signature') && resMobile.headers.get('X-Pertap-Response-Timestamp')) {
       pass('Flutter mobile request successfully passed HMAC security and received signed response.');
     } else {

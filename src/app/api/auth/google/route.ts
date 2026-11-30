@@ -3,7 +3,7 @@ import prisma from '@/lib/db';
 import { signJWT } from '@/lib/auth';
 import { ensureUserSetup } from '@/lib/user-setup';
 import { rateLimit } from '@/lib/rate-limit';
-import { deriveSessionKey } from '@/lib/security';
+import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
 import * as jose from 'jose';
 
 // Cache helper to convert Google profile picture to base64 Data URL
@@ -24,7 +24,7 @@ async function cacheImageAsBase64(imageUrl: string): Promise<string | null> {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
     if (!rateLimit(`google-auth:${ip}`, 15, 60000)) {
@@ -186,4 +186,4 @@ export async function POST(request: Request) {
     console.error('Google Auth Route Error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

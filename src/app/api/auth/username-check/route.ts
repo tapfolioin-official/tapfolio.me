@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { rateLimit } from '@/lib/rate-limit';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
     // 30 requests per minute to handle debounced keypresses safely
@@ -72,4 +73,4 @@ export async function GET(request: Request) {
     console.error('Username check error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

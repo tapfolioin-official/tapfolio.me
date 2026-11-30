@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyJWT } from './lib/auth';
 import { ROUTES } from './config/routes';
-import { verifyTransactionSecurity, generateResponseSignature } from './lib/security';
+import { verifyTransactionSecurity, generateResponseSignature, secureJsonResponse } from './lib/security';
 import {
   isAllowedOrigin,
   isAllowedHost,
@@ -28,7 +28,8 @@ export async function middleware(request: NextRequest) {
 
   // 0. Active IP Blocklist Enforcement
   if (isIpBlocked(clientIp) && pathname.startsWith('/api/')) {
-    return NextResponse.json(
+    return secureJsonResponse(
+      request,
       { error: 'Access denied: Your IP address is temporarily blocked due to repeated security policy violations.', code: 'IP_BLOCKED' },
       { status: 403 }
     );
@@ -51,7 +52,8 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/api/')) {
     const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
     if (!isAllowedHost(host)) {
-      return NextResponse.json(
+      return secureJsonResponse(
+        request,
         { error: 'Invalid or untrusted Host header.', code: 'INVALID_HOST' },
         { status: 400 }
       );
@@ -127,7 +129,8 @@ export async function middleware(request: NextRequest) {
             signature: signature ? `${signature.substring(0, 12)}...` : undefined,
           },
         });
-        return NextResponse.json(
+        return secureJsonResponse(
+          request,
           { error: mobileVerification.error, code: 'SECURITY_INTEGRITY_VIOLATION' },
           { status: mobileVerification.status || 403 }
         );
@@ -186,7 +189,8 @@ export async function middleware(request: NextRequest) {
             detail: `Duplicate transaction replay detected with idempotency key: ${idempotencyKey.substring(0, 16)}...`,
             metadata: { idempotencyKey },
           });
-          return NextResponse.json(
+          return secureJsonResponse(
+            request,
             {
               error: lockRes.error || 'Duplicate transaction detected.',
               code: 'DUPLICATE_TRANSACTION',
@@ -275,7 +279,22 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const response = NextResponse.next();
+  const requestHeaders = new Headers(request.headers);
+  if (mobileVerification?.valid) {
+    if (mobileVerification.nonce) {
+      requestHeaders.set('x-pertap-verified-nonce', mobileVerification.nonce);
+    }
+    if (mobileVerification.resolvedSecret) {
+      requestHeaders.set('x-pertap-verified-secret', mobileVerification.resolvedSecret);
+    }
+    requestHeaders.set('x-pertap-is-mobile', 'true');
+  }
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 
   // 9. Provision CSRF Token Cookie for Browser Sessions
   if (!isMobile && !request.cookies.has(CSRF_COOKIE_NAME)) {
@@ -319,7 +338,7 @@ export async function middleware(request: NextRequest) {
       );
       response.headers.set(
         'Access-Control-Expose-Headers',
-        'X-Pertap-Response-Signature, X-Pertap-Response-Timestamp, X-Pertap-Token, Set-Cookie'
+        'X-Pertap-Response-Signature, X-Pertap-Response-Timestamp, X-Pertap-Response-Nonce, X-Pertap-Nonce, X-Pertap-Body-Hash, X-Pertap-Token, Set-Cookie'
       );
       response.headers.set('Vary', 'Origin');
     } else if (isPublic && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -327,7 +346,7 @@ export async function middleware(request: NextRequest) {
       response.headers.set('Access-Control-Allow-Methods', 'GET,HEAD,OPTIONS');
       response.headers.set(
         'Access-Control-Expose-Headers',
-        'X-Pertap-Response-Signature, X-Pertap-Response-Timestamp'
+        'X-Pertap-Response-Signature, X-Pertap-Response-Timestamp, X-Pertap-Response-Nonce, X-Pertap-Nonce, X-Pertap-Body-Hash'
       );
     }
   }

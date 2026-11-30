@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function GET() {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -38,9 +39,9 @@ export async function GET() {
     console.error('History GET error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -86,4 +87,4 @@ export async function POST(request: Request) {
     console.error('History POST error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

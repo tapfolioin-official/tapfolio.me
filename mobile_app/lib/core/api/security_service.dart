@@ -12,6 +12,25 @@ class SecurityException implements Exception {
   String toString() => 'SecurityException: $message';
 }
 
+/// Explicit documented policy for endpoint response signature requirements.
+class EndpointSecurityPolicy {
+  /// Set of API paths where response signing is explicitly not required
+  /// (e.g., public health checks, raw binary asset downloads, or public static version endpoints).
+  static const Set<String> _unsignedEndpoints = {
+    '/api/version',
+  };
+
+  /// Determines whether the endpoint mandates a cryptographic HMAC response signature.
+  static bool requiresResponseSignature(String? endpointPath) {
+    if (endpointPath == null || endpointPath.trim().isEmpty) {
+      return true; // Default to strict: require signature if path is unknown
+    }
+    final uri = Uri.tryParse(endpointPath.startsWith('http') ? endpointPath : 'https://tapfolio.me$endpointPath');
+    final cleanPath = (uri?.path ?? endpointPath).toLowerCase().replaceAll(RegExp(r'/+$'), '');
+    return !_unsignedEndpoints.contains(cleanPath);
+  }
+}
+
 /// Transaction security service providing:
 /// 1. Dynamic Key Management (Zero permanent secrets embedded in application binary).
 /// 2. Cryptographic HMAC-SHA256 request signing covering method, path, query, timestamp, nonce, payload hash.
@@ -29,6 +48,32 @@ class TransactionSecurityService {
   static String? _handshakeKey;
 
   static final Random _secureRandom = Random.secure();
+
+  // Maximum allowed clock skew for response timestamp validation (5 minutes)
+  static const int maxClockSkewMs = 5 * 60 * 1000;
+
+  // Cache of consumed server response signatures for replay attack protection
+  static final Map<String, int> _consumedResponseSignatures = {};
+
+  static void _purgeExpiredResponseSignatures() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _consumedResponseSignatures.removeWhere((sig, expiry) => now > expiry);
+  }
+
+  /// Resets the response replay cache (primarily for automated security tests).
+  static void resetReplayCache() {
+    _consumedResponseSignatures.clear();
+  }
+
+  /// Constant-time string equality check to mitigate side-channel timing attacks.
+  static bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    int result = 0;
+    for (int i = 0; i < a.length; i++) {
+      result |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return result == 0;
+  }
 
   /// Sets the provisioned session transaction key upon authentication/login.
   static void setSessionKey(String key) {
@@ -170,53 +215,97 @@ class TransactionSecurityService {
   static void verifyResponseIntegrity({
     required http.Response response,
     required String requestNonce,
+    String? endpointPath,
     String? explicitKey,
   }) {
+    final requiresSignature = EndpointSecurityPolicy.requiresResponseSignature(endpointPath);
+
     final serverSignature =
         response.headers['x-pertap-response-signature'] ??
         response.headers['X-Pertap-Response-Signature'];
 
-    if (serverSignature == null || serverSignature.isEmpty) {
-      AppLogger.debug('[SECURITY] Response received without signature.');
+    // 1. Missing or empty signature handling
+    if (serverSignature == null || serverSignature.trim().isEmpty) {
+      if (requiresSignature) {
+        AppLogger.error(
+          '[SECURITY] Missing required cryptographic response signature for endpoint: ${endpointPath ?? "unknown"}',
+        );
+        throw SecurityException(
+          'Missing required cryptographic response signature from server for endpoint: ${endpointPath ?? "unknown"}',
+        );
+      }
+      AppLogger.debug(
+        '[SECURITY] Response for explicitly unsigned endpoint ($endpointPath) received without signature.',
+      );
       return;
     }
 
+    final cleanSignature = serverSignature.trim().toLowerCase();
+
+    // 2. Validate timestamp existence and freshness (5-minute sliding window)
     final serverTimestamp =
         response.headers['x-pertap-response-timestamp'] ??
-        response.headers['X-Pertap-Response-Timestamp'] ??
-        '';
+        response.headers['X-Pertap-Response-Timestamp'];
 
-    final responseBodyHash = computeBodyHash(response.body);
+    if (serverTimestamp == null || serverTimestamp.trim().isEmpty) {
+      throw const SecurityException(
+        'Missing required cryptographic response timestamp header.',
+      );
+    }
+
+    final parsedTimestamp = int.tryParse(serverTimestamp.trim());
+    if (parsedTimestamp == null) {
+      throw const SecurityException(
+        'Invalid cryptographic response timestamp format.',
+      );
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if ((now - parsedTimestamp).abs() > maxClockSkewMs) {
+      throw const SecurityException(
+        'Cryptographic response timestamp expired or device clock skewed (must be within 5 minutes).',
+      );
+    }
+
+    // 3. Validate response nonce / echoed request nonce
+    final serverEchoNonce =
+        response.headers['x-pertap-nonce'] ??
+        response.headers['X-Pertap-Nonce'];
+
+    if (serverEchoNonce != null && serverEchoNonce.trim().isNotEmpty) {
+      if (serverEchoNonce.trim().toLowerCase() != requestNonce.trim().toLowerCase()) {
+        throw const SecurityException(
+          'Cryptographic response nonce mismatch: response bound to different request.',
+        );
+      }
+    }
+
+    // 4. Response Replay Protection
+    _purgeExpiredResponseSignatures();
+    if (_consumedResponseSignatures.containsKey(cleanSignature)) {
+      throw const SecurityException(
+        'Replay attack detected: Server response signature has already been processed.',
+      );
+    }
+    _consumedResponseSignatures[cleanSignature] = now + maxClockSkewMs;
+
+    // 5. Strict SHA-256 hash of the exact response bytes (NO empty-body fallback if body is non-empty)
+    final responseBodyHash = computeBodyHash(response.bodyBytes.isNotEmpty ? response.bodyBytes : response.body);
+
+    // 6. Compute expected canonical HMAC-SHA256 signature
     final expectedSignature = computeResponseSignature(
       statusCode: response.statusCode,
-      timestamp: serverTimestamp,
-      nonce: requestNonce,
+      timestamp: serverTimestamp.trim(),
+      nonce: requestNonce.trim(),
       bodyHash: responseBodyHash,
       explicitKey: explicitKey,
     );
 
-    if (expectedSignature.toLowerCase() != serverSignature.toLowerCase()) {
-      // Also check fallback if server edge proxy signed before downstream body streaming
-      const emptyHash =
-          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-      final emptyBodySignature = computeResponseSignature(
-        statusCode: response.statusCode,
-        timestamp: serverTimestamp,
-        nonce: requestNonce,
-        bodyHash: emptyHash,
-        explicitKey: explicitKey,
-      );
-
-      if (emptyBodySignature.toLowerCase() == serverSignature.toLowerCase()) {
-        AppLogger.debug(
-          '[SECURITY] ✓ Response integrity verified with edge proxy signature.',
-        );
-        return;
-      }
-
+    // 7. Constant-time signature verification
+    if (!_constantTimeEquals(expectedSignature.toLowerCase(), cleanSignature)) {
       AppLogger.error(
         '[SECURITY] Cryptographic response signature mismatch! '
-        'Status: ${response.statusCode}',
+        'Status: ${response.statusCode}, expected: $expectedSignature, received: $cleanSignature',
       );
       throw const SecurityException(
         'Server response cryptographic signature verification failed. '

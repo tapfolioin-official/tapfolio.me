@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function GET() {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -75,9 +76,9 @@ export async function GET() {
     console.error('Me error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
-export async function DELETE() {
+export const DELETE = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -114,4 +115,4 @@ export async function DELETE() {
     console.error('[AUTH] Account deletion error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

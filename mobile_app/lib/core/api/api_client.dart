@@ -158,6 +158,7 @@ class ApiClient {
     TransactionSecurityService.verifyResponseIntegrity(
       response: response,
       requestNonce: lastNonce,
+      endpointPath: path,
     );
 
     // Automatically check for JWT updates in headers/body

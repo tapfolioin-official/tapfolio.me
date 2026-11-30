@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function POST() {
+export const POST = withTransactionSecurity(async (request: Request) => {
   const response = NextResponse.json({ success: true, message: 'Logged out successfully.' });
   response.cookies.set('pertap_jwt', '', {
     httpOnly: true,
@@ -8,4 +9,4 @@ export async function POST() {
     path: '/'
   });
   return response;
-}
+});

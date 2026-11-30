@@ -3,10 +3,11 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
 import { ensureUserHasActiveCard } from '@/lib/cards';
+import { withTransactionSecurity } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     let token = cookieStore.get('pertap_jwt')?.value;
@@ -44,9 +45,9 @@ export async function GET(request: Request) {
     console.error('[API/CARDS] GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch cards.' }, { status: 500 });
   }
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     let token = cookieStore.get('pertap_jwt')?.value;
@@ -120,4 +121,4 @@ export async function POST(request: Request) {
     console.error('[API/CARDS] POST error:', error);
     return NextResponse.json({ error: 'Failed to create card.' }, { status: 500 });
   }
-}
+});

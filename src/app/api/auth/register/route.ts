@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
 import { signJWT } from '@/lib/auth';
-import { deriveSessionKey } from '@/lib/security';
+import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
 import { ensureUserSetup } from '@/lib/user-setup';
 import { rateLimit } from '@/lib/rate-limit';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     // Rate limiting: 5 registrations per minute per IP
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
@@ -100,5 +100,5 @@ export async function POST(request: Request) {
     console.error('Registration error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 

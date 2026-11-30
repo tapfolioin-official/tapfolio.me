@@ -4,9 +4,9 @@ import prisma from '@/lib/db';
 import { signJWT } from '@/lib/auth';
 import { ensureUserSetup } from '@/lib/user-setup';
 import { rateLimit } from '@/lib/rate-limit';
-import { deriveSessionKey } from '@/lib/security';
+import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     // Rate limiting: 10 login attempts per minute per IP
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
@@ -102,5 +102,5 @@ export async function POST(request: Request) {
     console.error('Login error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 

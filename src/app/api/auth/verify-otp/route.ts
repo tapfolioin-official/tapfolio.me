@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { hashOTP } from '@/lib/otp';
 import { rateLimit } from '@/lib/rate-limit';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     // Basic IP rate limiting: 20 verification attempts per minute per IP
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
@@ -90,4 +91,4 @@ export async function POST(request: Request) {
     console.error('Verify OTP error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

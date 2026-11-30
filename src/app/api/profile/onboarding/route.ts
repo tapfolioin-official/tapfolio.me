@@ -3,8 +3,9 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
 import { submitToIndexNow } from '@/lib/indexnow';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function PUT(request: Request) {
+export const PUT = withTransactionSecurity(async (request: Request) => {
   console.log('[ONBOARDING] Incoming PUT request');
   try {
     const cookieStore = await cookies();
@@ -171,4 +172,4 @@ export async function PUT(request: Request) {
     console.error('[ONBOARDING] Onboarding API error:', error);
     return NextResponse.json({ error: 'Something went wrong during onboarding.' }, { status: 500 });
   }
-}
+});

@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 // Server-side master transaction secret (stored in server env, never sent to clients)
 // Default baseline key matches the mobile app's fallback for pre-auth bootstrap transactions
@@ -92,11 +92,22 @@ export async function deriveHandshakeKey(handshakeToken: string): Promise<string
 /**
  * Resolves the appropriate transaction signing secret for an incoming request.
  */
-export async function resolveRequestSecret(request: NextRequest): Promise<string> {
+export async function resolveRequestSecret(request: Request | NextRequest): Promise<string> {
+  // Check if middleware already verified and attached the matched secret internally
+  const verifiedSecret = request.headers.get('x-pertap-verified-secret');
+  if (verifiedSecret && verifiedSecret.trim().length > 0) {
+    return verifiedSecret.trim();
+  }
+
   // 1. Session-based key derivation (authenticated mobile requests)
   let token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) {
-    token = request.headers.get('x-pertap-token') || request.cookies.get('pertap_jwt')?.value;
+    token = request.headers.get('x-pertap-token') ?? undefined;
+  }
+  if (!token) {
+    const rawCookies = request.headers.get('cookie') || '';
+    const match = rawCookies.match(/pertap_jwt=([^;]+)/);
+    token = (request as any).cookies?.get?.('pertap_jwt')?.value || match?.[1];
   }
   if (token && token.trim().length > 0) {
     return deriveSessionKey(token.trim());
@@ -264,8 +275,35 @@ export async function verifyTransactionSecurity(request: NextRequest): Promise<V
 }
 
 /**
+ * Generates a cryptographically random 32-character hexadecimal nonce.
+ */
+export function generateSecureNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return bufferToHex(bytes.buffer);
+}
+
+/**
+ * Detects whether an incoming HTTP request originated from a mobile application client.
+ */
+export function isMobileRequest(request: Request | NextRequest): boolean {
+  if (request.headers.get('x-pertap-is-mobile') === 'true') {
+    return true;
+  }
+  const client = request.headers.get('x-pertap-client');
+  if (client && client.toLowerCase().startsWith('mobile-')) {
+    return true;
+  }
+  if (request.headers.get('x-pertap-signature')) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Signs the server response for the mobile client.
  * Binds status code, server timestamp, request nonce, and response body hash.
+ * Canonical representation: STATUS\nTIMESTAMP\nNONCE\nBODY_HASH
  */
 export async function generateResponseSignature(
   status: number,
@@ -274,7 +312,6 @@ export async function generateResponseSignature(
   responseBodyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 ) {
   const serverTimestamp = Date.now().toString();
-  // Canonical representation: STATUS\nTIMESTAMP\nNONCE\nBODY_HASH
   const canonical = `${status}\n${serverTimestamp}\n${nonce}\n${responseBodyHash}`;
   const signature = await computeHmacSha256(canonical, secret);
 
@@ -282,5 +319,125 @@ export async function generateResponseSignature(
     signature,
     timestamp: serverTimestamp,
     bodyHash: responseBodyHash,
+  };
+}
+
+/**
+ * Signs a final HTTP response for mobile clients with HMAC-SHA256 covering:
+ * STATUS\nTIMESTAMP\nNONCE\nBODY_HASH
+ *
+ * Guaranteed to execute only after the response body is finalized and serialized.
+ * Preserves all original headers, cookies, status codes, and status text.
+ */
+export async function signServerResponse(
+  request: Request | NextRequest,
+  response: Response | NextResponse,
+  explicitSecret?: string
+): Promise<NextResponse> {
+  // If request is not from mobile client, return unmodified NextResponse
+  if (!isMobileRequest(request)) {
+    return response instanceof NextResponse
+      ? response
+      : new NextResponse(response.body, response);
+  }
+
+  const status = response.status;
+  const requestNonce =
+    request.headers.get('x-pertap-verified-nonce') ||
+    request.headers.get('x-pertap-nonce') ||
+    generateSecureNonce();
+
+  // Resolve secret: explicit -> verified internal header -> resolveRequestSecret
+  const secret =
+    explicitSecret ||
+    request.headers.get('x-pertap-verified-secret') ||
+    (await resolveRequestSecret(request));
+
+  // Extract exact response body text
+  let bodyText = '';
+  try {
+    const clone = response.clone();
+    bodyText = await clone.text();
+  } catch (err) {
+    console.warn('[SECURITY] Failed to read response body text for signing:', err);
+  }
+
+  // Strict: Compute SHA-256 of the exact response bytes
+  const bodyHash =
+    bodyText.length === 0
+      ? 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+      : await computeSha256(bodyText);
+
+  const serverTimestamp = Date.now().toString();
+  const responseNonce = generateSecureNonce();
+
+  // Documented canonical string format shared between Next.js and Flutter:
+  // STATUS\nTIMESTAMP\nNONCE\nBODY_HASH
+  const canonical = `${status}\n${serverTimestamp}\n${requestNonce}\n${bodyHash}`;
+  const signature = await computeHmacSha256(canonical, secret);
+
+  // Build new headers, preserving all headers and Set-Cookie
+  const headers = new Headers(response.headers);
+  headers.set('X-Pertap-Response-Signature', signature);
+  headers.set('X-Pertap-Response-Timestamp', serverTimestamp);
+  headers.set('X-Pertap-Response-Nonce', responseNonce);
+  headers.set('X-Pertap-Nonce', requestNonce);
+  headers.set('X-Pertap-Body-Hash', bodyHash);
+
+  return new NextResponse(bodyText, {
+    status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/**
+ * Creates a serialized JSON response and signs it with HMAC-SHA256 if the caller is mobile.
+ */
+export async function secureJsonResponse(
+  request: Request | NextRequest,
+  data: any,
+  init?: ResponseInit,
+  explicitSecret?: string
+): Promise<NextResponse> {
+  const jsonString = JSON.stringify(data);
+  const headers = new Headers(init?.headers);
+  if (!headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
+  }
+
+  const rawResponse = new NextResponse(jsonString, {
+    ...init,
+    headers,
+  });
+
+  return signServerResponse(request, rawResponse, explicitSecret);
+}
+
+/**
+ * Higher-Order Route Handler wrapping Next.js App Router API handlers.
+ * Enforces final-response cryptographic signing for mobile clients while passing
+ * web traffic through untouched. Automatically catches unhandled exceptions and returns
+ * signed 500 error responses.
+ */
+export function withTransactionSecurity<T extends any[]>(
+  handler: (request: any, ...args: T) => Promise<Response | NextResponse> | Response | NextResponse
+) {
+  return async (request: Request | NextRequest, ...args: T): Promise<NextResponse> => {
+    try {
+      const response = await handler(request, ...args);
+      return await signServerResponse(request, response);
+    } catch (err: any) {
+      const url = (request as any).nextUrl?.pathname || request.url;
+      console.error(
+        `[API/UNHANDLED_ERROR] ${request.method} ${url}:`,
+        err
+      );
+      return await secureJsonResponse(
+        request,
+        { error: 'An unexpected internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' },
+        { status: 500 }
+      );
+    }
   };
 }

@@ -5,8 +5,9 @@ import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
 import { calculateProfileScore } from '@/lib/score';
 import { submitToIndexNow } from '@/lib/indexnow';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function GET(request: Request) {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const userIdParam = searchParams.get('userId');
@@ -191,9 +192,9 @@ export async function GET(request: Request) {
     console.error('Profile GET error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
 
-export async function PUT(request: Request) {
+export const PUT = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -386,4 +387,4 @@ const formattedWhatsapp = whatsapp !== undefined ? formatPhoneWithDefaultCountry
     console.error('Profile PUT error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

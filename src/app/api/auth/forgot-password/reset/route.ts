@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
 import { signJWT } from '@/lib/auth';
-import { deriveSessionKey } from '@/lib/security';
+import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
 import { rateLimit } from '@/lib/rate-limit';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
     if (!rateLimit(`forgot-password-reset-ip:${ip}`, 5, 60000)) {
@@ -82,4 +82,4 @@ export async function POST(request: Request) {
     console.error('Reset password error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

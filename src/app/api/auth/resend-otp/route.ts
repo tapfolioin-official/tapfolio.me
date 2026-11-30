@@ -3,8 +3,9 @@ import prisma from '@/lib/db';
 import { generateOTP, hashOTP } from '@/lib/otp';
 import { sendVerificationEmail } from '@/lib/email';
 import { rateLimit } from '@/lib/rate-limit';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function POST(request: Request) {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
     if (!rateLimit(`resend-otp-ip:${ip}`, 10, 60000)) {
@@ -91,4 +92,4 @@ export async function POST(request: Request) {
     console.error('Resend OTP error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

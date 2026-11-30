@@ -3,8 +3,9 @@ import { cookies } from 'next/headers';
 import { verifyJWT } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { ensureUserSetup } from '@/lib/user-setup';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function POST() {
+export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('pertap_jwt')?.value;
@@ -38,4 +39,4 @@ export async function POST() {
     console.error('Profile init endpoint error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
+import { withTransactionSecurity } from '@/lib/security';
 
-export async function GET() {
+export const GET = withTransactionSecurity(async (request: Request) => {
   try {
     const profiles = await prisma.profile.findMany({
       where: {
@@ -37,4 +38,4 @@ export async function GET() {
     console.error('Leaderboard GET error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
   }
-}
+});
