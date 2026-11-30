@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/admin-auth';
-import { revokeAllUserSessions } from '@/lib/auth';
+import { revokeAllUserSessions } from '@/lib/session-revocation';
 import { blockIp, unblockIp } from '@/lib/security-monitor';
 import { updateAlertStatus } from '@/lib/ueba/ueba-service';
 import prisma from '@/lib/db';

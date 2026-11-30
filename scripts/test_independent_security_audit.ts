@@ -25,17 +25,23 @@ import {
   secureJsonResponse,
   withTransactionSecurity,
   verifyTransactionSecurity,
-  registerAndVerifyDistributedNonce,
   resetServerNonceCache,
 } from '../src/lib/security';
 import {
+  registerAndVerifyDistributedNonce,
+  resetDistributedNonceCache,
+} from '../src/lib/distributed-nonce';
+import {
   signJWT,
   verifyJWT,
+  hashToken,
+} from '../src/lib/auth';
+import {
   revokeToken,
   revokeAllUserSessions,
   isTokenRevoked,
-  hashToken,
-} from '../src/lib/auth';
+  verifyJWTWithDatabase,
+} from '../src/lib/session-revocation';
 import { middleware } from '../src/middleware';
 import { POST as logoutHandler } from '../src/app/api/auth/logout/route';
 
@@ -133,14 +139,14 @@ async function runRigorousValidation() {
     const reqTime = Date.now();
 
     // Reset process-local cache to force simulated cross-instance DB verification
-    resetServerNonceCache();
+    resetDistributedNonceCache();
 
     // Instance A registers the nonce
     const firstAttempt = await registerAndVerifyDistributedNonce(replayNonce, reqTime);
     assert(firstAttempt.valid, 'First request with fresh nonce successfully registers in database');
 
     // Instance B (simulating cold start or different Vercel container) receives the duplicate nonce
-    resetServerNonceCache(); // Clear memory cache to simulate separate lambda container
+    resetDistributedNonceCache(); // Clear memory cache to simulate separate lambda container
     const duplicateAttempt = await registerAndVerifyDistributedNonce(replayNonce, reqTime);
     assert(
       !duplicateAttempt.valid,
@@ -197,8 +203,8 @@ async function runRigorousValidation() {
     const logoutRes = await logoutHandler(logoutReq);
     assert(logoutRes.status === 200, 'Logout handler executes successfully with 200 OK');
 
-    // 3.3 Verify revoked token is now rejected by verifyJWT
-    const postLogoutPayload = await verifyJWT(sessionToken);
+    // 3.3 Verify revoked token is now rejected by server-side database verification
+    const postLogoutPayload = await verifyJWTWithDatabase(sessionToken);
     assert(
       postLogoutPayload === null,
       'Logged-out JWT is strictly rejected by server-side revocation check'
@@ -218,14 +224,14 @@ async function runRigorousValidation() {
       email: user.email,
       tokenVersion: (user as any).tokenVersion ?? 1,
     });
-    const validBeforePasswordChange = await verifyJWT(token2);
+    const validBeforePasswordChange = await verifyJWTWithDatabase(token2);
     assert(Boolean(validBeforePasswordChange), 'Second token is valid before password reset');
 
     // Increment user's tokenVersion (simulate password change)
     await revokeAllUserSessions(user.id);
 
     // Verify token2 is now rejected due to mismatched tokenVersion
-    const invalidAfterPasswordChange = await verifyJWT(token2);
+    const invalidAfterPasswordChange = await verifyJWTWithDatabase(token2);
     assert(
       invalidAfterPasswordChange === null,
       'Previous tokens are immediately invalidated when tokenVersion is incremented'

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
-import { verifyJWT, revokeToken } from '@/lib/auth';
+import { verifyJWT } from '@/lib/auth';
+import { revokeToken } from '@/lib/session-revocation';
 import { withTransactionSecurity } from '@/lib/security';
 
 export const GET = withTransactionSecurity(async (request: Request) => {

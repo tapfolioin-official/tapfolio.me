@@ -1,4 +1,10 @@
-import 'dotenv/config';
+// In Node.js CLI/scripts, load .env if DATABASE_URL is not already set by the environment
+if (typeof process !== 'undefined' && !process.env.DATABASE_URL) {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('dotenv/config');
+  } catch (_) {}
+}
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';

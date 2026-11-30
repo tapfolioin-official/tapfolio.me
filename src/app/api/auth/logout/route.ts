@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { withTransactionSecurity } from '@/lib/security';
-import { verifyJWT, revokeToken } from '@/lib/auth';
+import { verifyJWT } from '@/lib/auth';
+import { revokeToken } from '@/lib/session-revocation';
 
 export const POST = withTransactionSecurity(async (request: Request) => {
   let token: string | undefined;

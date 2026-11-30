@@ -16,7 +16,7 @@ import {
 import { evaluateThreatEvent } from './threat-detector';
 import { recordBaselineActivity } from './baseline-engine';
 import { blockIp } from '@/lib/security-monitor';
-import { revokeAllUserSessions } from '@/lib/auth';
+import { revokeAllUserSessions } from '@/lib/session-revocation';
 
 /**
  * Main ingestion entry point: records an entity event, updates behavioral baselines,
