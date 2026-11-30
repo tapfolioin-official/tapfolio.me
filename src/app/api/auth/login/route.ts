@@ -39,7 +39,38 @@ export async function POST(request: Request) {
 
     console.log(`[AUTH] Successful login for email=${email}, userId=${user.id}`);
 
-    const token = await signJWT({ userId: user.id, email: user.email });
+    // Check administrative privileges for token embedding
+    const isSuperAdminEmail =
+      user.email === 'nibrasulhaqqamini@gmail.com' ||
+      user.email === 'tapfolio.in@gmail.com' ||
+      (process.env.ADMIN_EMAIL && user.email === process.env.ADMIN_EMAIL);
+
+    let isAdmin = Boolean(isSuperAdminEmail);
+    let adminRole: string | undefined = isSuperAdminEmail ? 'SUPER_ADMIN' : undefined;
+    let permissions: Record<string, boolean> | undefined = undefined;
+
+    if (!isAdmin) {
+      try {
+        const adminRecord = await prisma.admin.findUnique({
+          where: { email: user.email.toLowerCase().trim() },
+        });
+        if (adminRecord) {
+          isAdmin = true;
+          adminRole = adminRecord.role;
+          permissions = (adminRecord.permissions as Record<string, boolean>) || undefined;
+        }
+      } catch (err) {
+        console.error('[AUTH] Admin status check error on login:', err);
+      }
+    }
+
+    const token = await signJWT({
+      userId: user.id,
+      email: user.email,
+      isAdmin,
+      role: adminRole,
+      permissions,
+    });
 
     const response = NextResponse.json({
       success: true,
@@ -50,6 +81,11 @@ export async function POST(request: Request) {
         name: user.name,
         email: user.email,
         profileId: user.profile?.id
+      },
+      admin: {
+        isAdmin,
+        role: adminRole || null,
+        permissions: permissions || (isAdmin ? { all: true } : {})
       }
     });
 

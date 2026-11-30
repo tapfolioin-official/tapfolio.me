@@ -36,7 +36,41 @@ export async function GET() {
       return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, user });
+    // Check admin status for dashboard and console clearance
+    const isSuperAdminEmail =
+      user.email === 'nibrasulhaqqamini@gmail.com' ||
+      user.email === 'tapfolio.in@gmail.com' ||
+      (process.env.ADMIN_EMAIL && user.email === process.env.ADMIN_EMAIL);
+
+    let isAdmin = Boolean(isSuperAdminEmail);
+    let adminRole: string | null = isSuperAdminEmail ? 'SUPER_ADMIN' : null;
+    let permissions: Record<string, boolean> = isSuperAdminEmail ? { all: true } : {};
+
+    if (!isSuperAdminEmail) {
+      try {
+        const adminRecord = await prisma.admin.findUnique({
+          where: { email: user.email.toLowerCase().trim() },
+        });
+        if (adminRecord) {
+          isAdmin = true;
+          adminRole = adminRecord.role;
+          permissions = (adminRecord.permissions as Record<string, boolean>) || {};
+        }
+      } catch (err) {
+        console.error('[AUTH/ME] Failed to retrieve admin privileges:', err);
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      user,
+      admin: {
+        isAdmin,
+        role: adminRole,
+        permissions,
+        isSuperAdmin: isSuperAdminEmail || adminRole === 'SUPER_ADMIN'
+      }
+    });
   } catch (error) {
     console.error('Me error:', error);
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });

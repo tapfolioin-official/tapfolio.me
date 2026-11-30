@@ -259,8 +259,9 @@ export async function middleware(request: NextRequest) {
       payload.email === 'nibrasulhaqqamini@gmail.com' ||
       payload.email === 'tapfolio.in@gmail.com' ||
       (process.env.ADMIN_EMAIL && payload.email === process.env.ADMIN_EMAIL);
+    const hasAdminAccess = Boolean(payload.isAdmin || isAdminEmail);
 
-    if (isAdminPath && !isAdminEmail) {
+    if (isAdminPath && !hasAdminAccess) {
       console.warn(`[PROXY] Access denied to admin path ${pathname} for user: ${payload.email}`);
       return NextResponse.redirect(new URL(ROUTES.DASHBOARD, request.url));
     }
