@@ -153,6 +153,24 @@ export function recordSecurityEvent(event: Omit<SecurityEventData, 'id' | 'creat
     }
   }
 
+  // Forward to UEBA analytics engine asynchronously if running in Node.js environment
+  if (process.env.NEXT_RUNTIME !== 'edge') {
+    import('./ueba/ueba-service')
+      .then((m) =>
+        m.recordUebaEvent({
+          eventType: event.eventType,
+          severity: event.severity,
+          clientType: event.clientType,
+          ipAddress: cleanIp,
+          path: event.path,
+          method: event.method,
+          detail: event.detail,
+          metadata: event.metadata,
+        })
+      )
+      .catch(() => {});
+  }
+
   return fullEvent;
 }
 

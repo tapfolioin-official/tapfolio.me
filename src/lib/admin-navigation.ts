@@ -578,12 +578,13 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         id: 'system-security',
-        label: 'Security',
+        label: 'Security & UEBA Monitoring',
         href: '/admin/security',
         icon: ShieldCheck,
+        aliases: ['/admin/monitoring'],
         sectionId: 'system',
         sectionLabel: 'System',
-        description: 'Threat detection, CSRF guards, HMAC validator and IP bans',
+        description: 'Threat detection, UEBA behavioral analytics, HMAC validator and IP bans',
       },
       {
         id: 'system-integrations',

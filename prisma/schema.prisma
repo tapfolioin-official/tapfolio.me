@@ -36,6 +36,7 @@ model User {
   fcmTokens             FcmToken[]
   profileThemes         ProfileTheme[]
   cards                 Card[]
+  riskProfile           UserRiskProfile?
 }
 
 model Account {
@@ -571,18 +572,21 @@ model IdempotencyRecord {
 
 model SecurityEvent {
   id          String   @id @default(uuid())
-  eventType   String   @map("event_type") // HMAC_MISMATCH, REPLAY_ATTACK, CSRF_VIOLATION, RATE_LIMIT_EXCEEDED, UNTRUSTED_ORIGIN, FAILED_LOGIN, SUSPICIOUS_TOKEN, IP_BLOCKED
+  eventType   String   @map("event_type") // HMAC_MISMATCH, REPLAY_ATTACK, CSRF_VIOLATION, RATE_LIMIT_EXCEEDED, UNTRUSTED_ORIGIN, FAILED_LOGIN, SUSPICIOUS_TOKEN, IP_BLOCKED, etc.
   severity    String   @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
-  clientType  String   @default("web") @map("client_type") // web, mobile
+  clientType  String   @default("web") @map("client_type") // web, mobile, system
+  userId      Int?     @map("user_id")
   ipAddress   String?  @map("ip_address")
   path        String?
   method      String?
   detail      String
   metadata    Json?
+  riskScore   Int?     @default(0) @map("risk_score")
   createdAt   DateTime @default(now()) @map("created_at")
 
   @@index([eventType])
   @@index([severity])
+  @@index([userId])
   @@index([ipAddress])
   @@index([createdAt])
   @@map("security_events")
@@ -799,6 +803,133 @@ model BlogRedirect {
 
   @@index([sourceSlug])
   @@map("blog_redirects")
+}
+
+// ─── UEBA (User and Entity Behavior Analytics) Models ─────────────────────────
+
+model BehavioralBaseline {
+  id              String   @id @default(uuid())
+  entityType      String   @map("entity_type") // USER, IP, ENDPOINT, GLOBAL
+  entityId        String   @map("entity_id")   // e.g. "user:123", "ip:198.51.100.1", "path:/api/cards"
+  window          String   @default("24h")     // 5m, 15m, 1h, 24h, 7d
+  sampleCount     Int      @default(0) @map("sample_count")
+  metrics         Json     // { avgReqPerMin, peakReqPerMin, errorRate, typicalHours: [9..18], knownIps: [], knownDevices: [], knownLocations: [] }
+  deviationScore  Float    @default(0.0) @map("deviation_score")
+  lastCalculated  DateTime @default(now()) @map("last_calculated")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([entityType, entityId, window])
+  @@index([entityType, entityId])
+  @@index([lastCalculated])
+  @@map("behavioral_baselines")
+}
+
+model SecurityAlert {
+  id                  String   @id @default(uuid())
+  title               String
+  category            String   // BRUTE_FORCE, CREDENTIAL_STUFFING, ACCOUNT_TAKEOVER, SUSPICIOUS_SESSION, API_ABUSE, NONCE_REPLAY, HMAC_MISMATCH, PRIVILEGE_ESCALATION, UNAUTHORIZED_ADMIN, BULK_DATA_ACCESS, SUSPICIOUS_ACCOUNT_MOD, AUTOMATED_BOT, DATA_EXFILTRATION, UNTRUSTED_ORIGIN
+  severity            String   @default("MEDIUM") // INFORMATIONAL, LOW, MEDIUM, HIGH, CRITICAL
+  riskScore           Int      @default(50) @map("risk_score") // 0 - 100
+  entityType          String   @map("entity_type") // USER, IP, ENDPOINT, SESSION
+  entityId            String   @map("entity_id")   // e.g. "user:123", "ip:198.51.100.1"
+  userId              Int?     @map("user_id")
+  ipAddress           String?  @map("ip_address")
+  description         String
+  explanation         String?  @db.Text
+  evidence            Json?    // Detailed cryptographic / behavioral telemetry (no secrets)
+  relatedEventIds     Json?    @map("related_event_ids") // Array of SecurityEvent IDs
+  recommendedResponse String?  @map("recommended_response")
+  status              String   @default("NEW") // NEW, INVESTIGATING, CONTAINED, RESOLVED, FALSE_POSITIVE
+  assignedTo          String?  @map("assigned_to") // Admin email
+  incidentId          String?  @map("incident_id")
+  incident            SecurityIncident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  notes               InvestigationNote[]
+
+  @@index([category])
+  @@index([severity])
+  @@index([status])
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([ipAddress])
+  @@index([createdAt])
+  @@map("security_alerts")
+}
+
+model SecurityIncident {
+  id                  String   @id @default(uuid())
+  incidentNumber      String   @unique @map("incident_number") // e.g. INC-2026-0001
+  title               String
+  summary             String   @db.Text
+  severity            String   @default("HIGH") // CRITICAL, HIGH, MEDIUM, LOW
+  status              String   @default("OPEN") // OPEN, INVESTIGATING, CONTAINED, RESOLVED, CLOSED
+  assignedAdminEmail  String?  @map("assigned_admin_email")
+  affectedEntities    Json     @map("affected_entities") // [{ type: "USER", id: "123" }, { type: "IP", id: "..." }]
+  containmentApplied  Boolean  @default(false) @map("containment_applied")
+  containmentDetails  String?  @map("containment_details")
+  resolutionSummary   String?  @map("resolution_summary") @db.Text
+  resolvedAt          DateTime? @map("resolved_at")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  alerts              SecurityAlert[]
+  notes               InvestigationNote[]
+
+  @@index([severity])
+  @@index([status])
+  @@index([createdAt])
+  @@map("security_incidents")
+}
+
+model InvestigationNote {
+  id          String   @id @default(uuid())
+  alertId     String?  @map("alert_id")
+  incidentId  String?  @map("incident_id")
+  alert       SecurityAlert?    @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  incident    SecurityIncident? @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  author      String   // Admin email or "SYSTEM"
+  note        String   @db.Text
+  actionTaken String?  @map("action_taken") // NOTE_ADDED, CONTAINMENT_APPLIED, FALSE_POSITIVE_FLAGGED, STATUS_CHANGED, ASSIGNED
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([alertId])
+  @@index([incidentId])
+  @@index([createdAt])
+  @@map("investigation_notes")
+}
+
+model UserRiskProfile {
+  id                  String   @id @default(uuid())
+  userId              Int      @unique @map("user_id")
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  riskScore           Int      @default(10) @map("risk_score") // 0-100
+  riskLevel           String   @default("LOW") @map("risk_level") // LOW, MEDIUM, HIGH, CRITICAL
+  anomalyCount        Int      @default(0) @map("anomaly_count")
+  failedLogins24h     Int      @default(0) @map("failed_logins_24h")
+  unusualDevices      Json?    @map("unusual_devices")
+  unusualIps          Json?    @map("unusual_ips")
+  activeRestrictions  Json?    @map("active_restrictions") // e.g. { rateLimited: true, requireMfa: true }
+  lastEvaluatedAt     DateTime @default(now()) @map("last_evaluated_at")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@index([riskScore])
+  @@index([riskLevel])
+  @@index([lastEvaluatedAt])
+  @@map("user_risk_profiles")
+}
+
+model MonitoringConfiguration {
+  id          String   @id @default(uuid())
+  configKey   String   @unique @map("config_key") // e.g. "UEBA_SETTINGS"
+  settings    Json     // Detection thresholds, alert channels, retention policy, conservative automation rules
+  updatedBy   String?  @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("monitoring_configurations")
 }
 
 

@@ -5,12 +5,25 @@ import { signJWT } from '@/lib/auth';
 import { ensureUserSetup } from '@/lib/user-setup';
 import { rateLimit } from '@/lib/rate-limit';
 import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
+import { recordUebaEvent } from '@/lib/ueba/ueba-service';
 
 export const POST = withTransactionSecurity(async (request: Request) => {
   try {
     // Rate limiting: 10 login attempts per minute per IP
-    const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const clientType = request.headers.get('x-pertap-client') === 'mobile-app' ? 'mobile' : 'web';
+    const userAgent = request.headers.get('user-agent') || 'unknown';
+
     if (!rateLimit(`login:${ip}`, 10, 60000)) {
+      recordUebaEvent({
+        eventType: 'RATE_LIMIT_EXCEEDED',
+        severity: 'HIGH',
+        clientType,
+        ipAddress: ip,
+        path: '/api/auth/login',
+        method: 'POST',
+        detail: `Rate limit exceeded on login endpoint from IP ${ip}`,
+      }).catch(() => {});
       return NextResponse.json({ error: 'Too many login attempts. Please try again later.' }, { status: 429 });
     }
 
@@ -27,8 +40,57 @@ export const POST = withTransactionSecurity(async (request: Request) => {
 
     if (!user || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       console.warn(`[AUTH] Failed login attempt for email=${email}: invalid credentials`);
+      recordUebaEvent({
+        eventType: 'FAILED_LOGIN',
+        severity: 'MEDIUM',
+        clientType,
+        userId: user?.id,
+        ipAddress: ip,
+        path: '/api/auth/login',
+        method: 'POST',
+        detail: `Failed login attempt for email=${email}: invalid credentials`,
+        metadata: { email: email.toLowerCase(), userAgent },
+      }).catch(() => {});
+
+      if (user) {
+        prisma.loginHistory
+          .create({
+            data: {
+              userId: user.id,
+              ipAddress: ip,
+              device: userAgent.substring(0, 100),
+              success: false,
+            },
+          })
+          .catch(() => {});
+      }
+
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
+
+    // Record verified successful login
+    recordUebaEvent({
+      eventType: 'LOGIN_SUCCESS',
+      severity: 'LOW',
+      clientType,
+      userId: user.id,
+      ipAddress: ip,
+      path: '/api/auth/login',
+      method: 'POST',
+      detail: `Successful login for user ${user.id} (${user.email})`,
+      metadata: { email: user.email, userAgent },
+    }).catch(() => {});
+
+    prisma.loginHistory
+      .create({
+        data: {
+          userId: user.id,
+          ipAddress: ip,
+          device: userAgent.substring(0, 100),
+          success: true,
+        },
+      })
+      .catch(() => {});
 
     // Run user setup synchronously to guarantee profile readiness before redirection
     try {
