@@ -18,6 +18,7 @@ function isPublicApiRoute(pathname: string): boolean {
   return (
     pathname.startsWith('/api/cards/public/') ||
     pathname.startsWith('/api/version') ||
+    pathname.startsWith('/api/auth/handshake') ||
     pathname === '/api/cards/public'
   );
 }

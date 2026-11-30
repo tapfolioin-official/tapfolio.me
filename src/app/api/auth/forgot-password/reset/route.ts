@@ -39,11 +39,15 @@ export const POST = withTransactionSecurity(async (request: Request) => {
       return NextResponse.json({ error: 'No account found with this email address.' }, { status: 404 });
     }
 
-    // 3. Hash password and update user record
+    // 3. Hash password, update user record, and increment tokenVersion to revoke all prior sessions
     const passwordHash = await bcrypt.hash(password, 10);
-    await prisma.user.update({
+    const updatedUser = await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash }
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+        passwordChangedAt: new Date(),
+      },
     });
 
     // 4. Delete the verification record to prevent reuse
@@ -51,10 +55,14 @@ export const POST = withTransactionSecurity(async (request: Request) => {
       where: { email }
     }).catch(() => {});
 
-    console.log(`[Forgot Password] Successfully reset password for email=${email}, userId=${user.id}`);
+    console.log(`[Forgot Password] Successfully reset password and revoked prior sessions for email=${email}, userId=${user.id}`);
 
-    // 5. Generate session JWT token
-    const token = await signJWT({ userId: user.id, email: user.email });
+    // 5. Generate fresh session JWT token bound to the new tokenVersion
+    const token = await signJWT({
+      userId: updatedUser.id,
+      email: updatedUser.email,
+      tokenVersion: updatedUser.tokenVersion,
+    });
 
     const response = NextResponse.json({
       success: true,

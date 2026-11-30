@@ -594,6 +594,10 @@ class ApiService {
         http.MultipartFile.fromBytes('file', bytes, filename: 'avatar.png'),
       );
 
+      if (!TransactionSecurityService.hasActiveKey) {
+        await _apiClient.ensureHandshake();
+      }
+
       final nonce = TransactionSecurityService.generateNonce();
       final securityHeaders = TransactionSecurityService.signRequest(
         method: 'POST',

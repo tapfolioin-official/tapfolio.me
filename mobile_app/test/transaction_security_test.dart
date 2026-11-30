@@ -26,7 +26,19 @@ void main() {
       expect(emptyHash, expectedEmpty);
     });
 
+    test('signRequest without active key strictly throws SecurityException (Zero hardcoded fallback)', () {
+      expect(
+        () => TransactionSecurityService.signRequest(
+          method: 'POST',
+          path: '/api/cards',
+          body: null,
+        ),
+        throwsA(isA<SecurityException>()),
+      );
+    });
+
     test('signRequest generates all required headers including client, nonce, timestamp, hash, signature', () {
+      TransactionSecurityService.setHandshakeCredentials(token: 'hs_init_tok', key: 'test_handshake_key_123');
       final headers = TransactionSecurityService.signRequest(
         method: 'POST',
         path: '/api/cards',
@@ -38,9 +50,11 @@ void main() {
       expect(headers['X-Pertap-Nonce'], hasLength(32));
       expect(headers['X-Pertap-Body-Hash'], hasLength(64));
       expect(headers['X-Pertap-Signature'], hasLength(64));
+      expect(headers['X-Pertap-Handshake'], 'hs_init_tok');
     });
 
     test('Canonical path and query parameters are signed consistently', () {
+      TransactionSecurityService.setHandshakeCredentials(token: 'hs_init_tok', key: 'test_handshake_key_123');
       const urlWithQuery = 'https://api.tapfolio.me/api/lookup?username=nibras&category=tech';
       final headers1 = TransactionSecurityService.signRequest(
         method: 'GET',

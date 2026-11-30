@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
-import { verifyJWT } from '@/lib/auth';
+import { verifyJWT, revokeToken } from '@/lib/auth';
 import { withTransactionSecurity } from '@/lib/security';
 
 export const GET = withTransactionSecurity(async (request: Request) => {
@@ -97,7 +97,10 @@ export const DELETE = withTransactionSecurity(async (request: Request) => {
       where: { id: payload.userId }
     });
 
-    console.log(`[AUTH] Successfully deleted account for userId=${payload.userId}`);
+    // Revoke token server-side immediately
+    await revokeToken(token, payload.userId, 'ACCOUNT_DELETION');
+
+    console.log(`[AUTH] Successfully deleted account and revoked tokens for userId=${payload.userId}`);
 
     const response = NextResponse.json({ success: true, message: 'Account deleted successfully.' });
 

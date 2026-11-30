@@ -1,12 +1,34 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { withTransactionSecurity } from '@/lib/security';
+import { verifyJWT, revokeToken } from '@/lib/auth';
 
 export const POST = withTransactionSecurity(async (request: Request) => {
+  let token: string | undefined;
+  const authHeader = request.headers.get('authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7);
+  }
+  if (!token) {
+    token = request.headers.get('x-pertap-token') || undefined;
+  }
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get('pertap_jwt')?.value;
+    } catch (_) {}
+  }
+
+  if (token) {
+    const payload = await verifyJWT(token, { checkDatabase: false });
+    await revokeToken(token, payload?.userId, 'LOGOUT');
+  }
+
   const response = NextResponse.json({ success: true, message: 'Logged out successfully.' });
   response.cookies.set('pertap_jwt', '', {
     httpOnly: true,
     expires: new Date(0),
-    path: '/'
+    path: '/',
   });
   return response;
 });

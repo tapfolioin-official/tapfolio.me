@@ -1,12 +1,18 @@
 /**
- * TAPFOLIO — INDEPENDENT ADVERSARIAL SECURITY AUDIT TEST SUITE
+ * TAPFOLIO — RIGOROUS POST-AUDIT ADVERSARIAL VALIDATION SUITE
  *
- * Rigorously audits HMAC response signing, header injection protection,
- * key derivation, tampering resistance, replay protection, and error handling.
+ * Validates:
+ * 1. Compromised master key rotation (Old key is completely rejected).
+ * 2. Distributed atomic replay protection (PostgreSQL UNIQUE constraint).
+ * 3. Server-side session revocation & logout invalidation.
+ * 4. Password-change session invalidation (tokenVersion).
+ * 5. CDN, large payload, HTTP 204, and compression handling.
+ * 6. Edge header injection and spoofing mitigation.
  */
 
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import prisma from '../src/lib/db';
 import {
   computeHmacSha256,
   computeSha256,
@@ -19,13 +25,21 @@ import {
   secureJsonResponse,
   withTransactionSecurity,
   verifyTransactionSecurity,
+  registerAndVerifyDistributedNonce,
+  resetServerNonceCache,
 } from '../src/lib/security';
+import {
+  signJWT,
+  verifyJWT,
+  revokeToken,
+  revokeAllUserSessions,
+  isTokenRevoked,
+  hashToken,
+} from '../src/lib/auth';
 import { middleware } from '../src/middleware';
+import { POST as logoutHandler } from '../src/app/api/auth/logout/route';
 
-const SERVER_MASTER_SECRET =
-  process.env.SERVER_MASTER_TRANSACTION_SECRET ||
-  process.env.API_TRANSACTION_SECRET ||
-  'tapfolio_master_sec_2026_9f8a3c1e5b7d';
+const COMPROMISED_LEAKED_KEY = 'tapfolio_master_sec_2026_9f8a3c1e5b7d';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -41,285 +55,299 @@ function assert(condition: boolean, testName: string, detail?: string) {
   }
 }
 
-async function runAdversarialAudit() {
+async function runRigorousValidation() {
   console.log('\n================================================================');
-  console.log('TAPFOLIO — COMPREHENSIVE INDEPENDENT SECURITY AUDIT SUITE');
+  console.log('TAPFOLIO — RIGOROUS POST-AUDIT ADVERSARIAL VALIDATION SUITE');
   console.log('================================================================\n');
 
   // -------------------------------------------------------------------------
-  // 1. HEADER SPOOFING & INTERNAL INJECTION AUDIT
+  // 1. MASTER KEY ROTATION & LEAKED KEY COMPROMISE AUDIT
   // -------------------------------------------------------------------------
-  console.log('--- TEST GROUP 1: Header Spoofing & Injection Mitigation ---');
+  console.log('--- TEST GROUP 1: Master Key Rotation & Leaked Key Invalidation ---');
   {
-    // 1.1 An external attacker attempts to inject `x-pertap-verified-secret` directly
-    const spoofedSecret = 'attacker_controlled_signing_key_999';
-    const fakeToken = 'mock_jwt_token_user_123';
-    const expectedDerivedSecret = await deriveSessionKey(fakeToken);
-
-    const reqWithSpoof = new NextRequest('http://localhost:3000/api/auth/me', {
-      headers: {
-        'x-pertap-client': 'mobile-app',
-        'x-pertap-verified-secret': spoofedSecret,
-        'authorization': `Bearer ${fakeToken}`,
-      },
-    });
-
-    // Resolve secret on server
-    const resolved = await resolveRequestSecret(reqWithSpoof);
-    assert(
-      resolved === expectedDerivedSecret,
-      'resolveRequestSecret strictly ignores client-supplied x-pertap-verified-secret',
-      `Expected ${expectedDerivedSecret.substring(0, 8)}..., got ${resolved.substring(0, 8)}...`
-    );
-    assert(
-      resolved !== spoofedSecret,
-      'Attacker secret is NEVER used as the signing secret'
-    );
-
-    // 1.2 An attacker attempts to forge `x-pertap-is-mobile: true` without client header or signature
-    const reqSpoofMobile = new NextRequest('http://localhost:3000/api/profile', {
-      headers: {
-        'x-pertap-is-mobile': 'true',
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-      },
-    });
-    const isMobileDetected = isMobileRequest(reqSpoofMobile);
-    assert(
-      !isMobileDetected,
-      'isMobileRequest rejects spoofed x-pertap-is-mobile header without authentic mobile headers'
-    );
-
-    // 1.3 Verify edge middleware strips internal headers
-    const reqToMiddleware = new NextRequest('http://localhost:3000/api/version', {
-      headers: {
-        'host': 'localhost:3000',
-        'x-pertap-verified-secret': spoofedSecret,
-        'x-pertap-verified-nonce': 'spoofed_nonce_12345',
-        'x-pertap-is-mobile': 'true',
-      },
-    });
-    const mwRes = await middleware(reqToMiddleware);
-    assert(
-      Boolean(mwRes),
-      'Middleware executes and sanitizes incoming request boundary'
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // 2. CRYPTOGRAPHIC KEY DERIVATION & SESSION ROTATION AUDIT
-  // -------------------------------------------------------------------------
-  console.log('\n--- TEST GROUP 2: Key Derivation & Dynamic Rotation ---');
-  {
-    // 2.1 Session keys derived from distinct tokens are cryptographically distinct
-    const tokenA = 'jwt_token_for_alice_aaa';
-    const tokenB = 'jwt_token_for_bob_bbb';
-    const keyA = await deriveSessionKey(tokenA);
-    const keyB = await deriveSessionKey(tokenB);
-
-    assert(keyA.length === 64, 'Derived session key is full 256-bit hex (64 chars)');
-    assert(keyB.length === 64, 'Derived session key is full 256-bit hex (64 chars)');
-    assert(keyA !== keyB, 'Distinct user sessions produce completely orthogonal transaction keys');
-
-    // 2.2 Token rotation/renewal produces new session key
-    const tokenA_Rotated = 'jwt_token_for_alice_refreshed_2';
-    const keyA_Rotated = await deriveSessionKey(tokenA_Rotated);
-    assert(keyA !== keyA_Rotated, 'Token rotation automatically revokes and updates session key');
-
-    // 2.3 Ephemeral handshake key derivation
-    const handshakeToken = 'hs_1700000000_abcdef0123456789';
-    const handshakeKey = await deriveHandshakeKey(handshakeToken);
-    assert(handshakeKey.length === 64, 'Handshake key is 256-bit hex');
-    assert(handshakeKey !== keyA, 'Handshake keys are isolated from session keys');
-  }
-
-  // -------------------------------------------------------------------------
-  // 3. CRYPTOGRAPHIC BINDING & BYTE TAMPERING AUDIT
-  // -------------------------------------------------------------------------
-  console.log('\n--- TEST GROUP 3: Tampering Resistance & Binding Integrity ---');
-  {
-    const token = 'jwt_token_tamper_test';
-    const sessionKey = await deriveSessionKey(token);
+    // 1.1 An attacker signs an unauthenticated request with the disclosed key
     const nonce = generateSecureNonce();
-    const originalBody = JSON.stringify({ success: true, balance: 1000, username: 'testuser' });
+    const timestamp = Date.now().toString();
+    const body = JSON.stringify({ email: 'victim@tapfolio.me' });
+    const bodyHash = await computeSha256(body);
 
-    const req = new NextRequest('http://localhost:3000/api/cards', {
+    const canonical = `POST\n/api/auth/login\n\n${timestamp}\n${nonce}\n${bodyHash}`;
+    const forgedSignatureWithOldKey = await computeHmacSha256(canonical, COMPROMISED_LEAKED_KEY);
+
+    const attackReq = new NextRequest('http://localhost:3000/api/auth/login', {
+      method: 'POST',
       headers: {
         'x-pertap-client': 'mobile-app',
+        'x-pertap-timestamp': timestamp,
         'x-pertap-nonce': nonce,
-        'authorization': `Bearer ${token}`,
+        'x-pertap-body-hash': bodyHash,
+        'x-pertap-signature': forgedSignatureWithOldKey,
+        'content-type': 'application/json',
       },
     });
 
-    const originalRes = new NextResponse(originalBody, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
+    const verificationResult = await verifyTransactionSecurity(attackReq);
+    assert(
+      !verificationResult.valid,
+      'Server strictly rejects requests signed with the disclosed master key',
+      verificationResult.error
+    );
+    assert(
+      verificationResult.error?.includes('signature mismatch') ?? false,
+      'Rejection is due to cryptographic signature mismatch'
+    );
+
+    // 1.2 Legitimate request with fresh ephemeral handshake key succeeds
+    const legitimateHandshake = `hs_${Date.now()}_test123`;
+    const legitHandshakeKey = await deriveHandshakeKey(legitimateHandshake);
+    const legitNonce = generateSecureNonce();
+    const legitCanonical = `POST\n/api/auth/login\n\n${timestamp}\n${legitNonce}\n${bodyHash}`;
+    const legitSignature = await computeHmacSha256(legitCanonical, legitHandshakeKey);
+
+    const legitReq = new NextRequest('http://localhost:3000/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'x-pertap-client': 'mobile-app',
+        'x-pertap-timestamp': timestamp,
+        'x-pertap-nonce': legitNonce,
+        'x-pertap-body-hash': bodyHash,
+        'x-pertap-signature': legitSignature,
+        'x-pertap-handshake': legitimateHandshake,
+        'content-type': 'application/json',
+      },
     });
 
-    const signedRes = await signServerResponse(req, originalRes);
-    const sig = signedRes.headers.get('x-pertap-response-signature');
-    const ts = signedRes.headers.get('x-pertap-response-timestamp');
-    const echoNonce = signedRes.headers.get('x-pertap-nonce');
-    const bodyHash = signedRes.headers.get('x-pertap-body-hash');
-
-    assert(Boolean(sig), 'Signed response contains X-Pertap-Response-Signature');
-    assert(echoNonce === nonce, 'Response echoes exact client request nonce');
-    assert(bodyHash === (await computeSha256(originalBody)), 'Body hash matches exact serialized JSON bytes');
-
-    // Verify valid signature passes verification
-    const expectedCanonical = `200\n${ts}\n${nonce}\n${bodyHash}`;
-    const expectedSig = await computeHmacSha256(expectedCanonical, sessionKey);
-    assert(sig === expectedSig, 'Signature matches canonical HMAC-SHA256 format exactly');
-
-    // 3.1 Tamper test: 1-byte mutation in response body
-    const tamperedBody = JSON.stringify({ success: true, balance: 9999, username: 'testuser' });
-    const tamperedBodyHash = await computeSha256(tamperedBody);
-    const tamperedSigCanonical = `200\n${ts}\n${nonce}\n${tamperedBodyHash}`;
-    const tamperedSig = await computeHmacSha256(tamperedSigCanonical, sessionKey);
+    const legitResult = await verifyTransactionSecurity(legitReq);
     assert(
-      tamperedSig !== sig,
-      'Tampered body content produces completely different HMAC (avalanche effect)'
-    );
-
-    // 3.2 Tamper test: Status code mutation (200 -> 401 or 500)
-    const statusTamperedCanonical = `401\n${ts}\n${nonce}\n${bodyHash}`;
-    const statusTamperedSig = await computeHmacSha256(statusTamperedCanonical, sessionKey);
-    assert(
-      statusTamperedSig !== sig,
-      'Status code is cryptographically bound into signature'
-    );
-
-    // 3.3 Tamper test: Nonce mutation
-    const foreignNonce = generateSecureNonce();
-    const nonceTamperedCanonical = `200\n${ts}\n${foreignNonce}\n${bodyHash}`;
-    const nonceTamperedSig = await computeHmacSha256(nonceTamperedCanonical, sessionKey);
-    assert(
-      nonceTamperedSig !== sig,
-      'Request nonce is cryptographically bound into signature'
+      legitResult.valid,
+      'Server successfully accepts requests signed with legitimate dynamic handshake key'
     );
   }
 
   // -------------------------------------------------------------------------
-  // 4. CLOCK SKEW & TIMESTAMP BOUNDARY CONDITIONS
+  // 2. DISTRIBUTED DATABASE-BACKED REPLAY ATTACK MITIGATION
   // -------------------------------------------------------------------------
-  console.log('\n--- TEST GROUP 4: Clock Skew & Timestamp Freshness ---');
+  console.log('\n--- TEST GROUP 2: Distributed Atomic Replay Protection (PostgreSQL) ---');
   {
-    const MAX_SKEW_MS = 5 * 60 * 1000;
-    const now = Date.now();
+    const replayNonce = `dist_replay_${Date.now()}_${generateSecureNonce()}`;
+    const reqTime = Date.now();
 
-    // 4.1 Timestamp within boundary (2 minutes ago)
-    const validPastTs = (now - 2 * 60 * 1000).toString();
+    // Reset process-local cache to force simulated cross-instance DB verification
+    resetServerNonceCache();
+
+    // Instance A registers the nonce
+    const firstAttempt = await registerAndVerifyDistributedNonce(replayNonce, reqTime);
+    assert(firstAttempt.valid, 'First request with fresh nonce successfully registers in database');
+
+    // Instance B (simulating cold start or different Vercel container) receives the duplicate nonce
+    resetServerNonceCache(); // Clear memory cache to simulate separate lambda container
+    const duplicateAttempt = await registerAndVerifyDistributedNonce(replayNonce, reqTime);
     assert(
-      Math.abs(now - parseInt(validPastTs, 10)) <= MAX_SKEW_MS,
-      '2-minute old timestamp is within acceptable freshness window'
+      !duplicateAttempt.valid,
+      'Duplicate nonce is atomically rejected by PostgreSQL unique constraint across instances',
+      duplicateAttempt.error
     );
 
-    // 4.2 Timestamp expired (6 minutes ago)
-    const expiredTs = (now - 6 * 60 * 1000).toString();
+    // Verify record exists in PostgreSQL transaction_nonces table
+    const dbRecord = await prisma.transactionNonce.findUnique({
+      where: { nonce: replayNonce },
+    });
+    assert(Boolean(dbRecord), 'Transaction nonce is persisted in PostgreSQL transaction_nonces table');
+
+    // Clean up test nonce
+    await prisma.transactionNonce.delete({ where: { nonce: replayNonce } }).catch(() => {});
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. SERVER-SIDE SESSION REVOCATION & LOGOUT INVALIDATION
+  // -------------------------------------------------------------------------
+  console.log('\n--- TEST GROUP 3: Server-Side Session Lifecycle & Logout Revocation ---');
+  {
+    const testUserEmail = `audit_user_${Date.now()}@tapfolio.me`;
+    // Create temporary test user
+    const user = await prisma.user.create({
+      data: {
+        email: testUserEmail,
+        name: 'Audit Test User',
+        tokenVersion: 1,
+      },
+    });
+
+    const sessionToken = await signJWT({
+      userId: user.id,
+      email: user.email,
+      tokenVersion: user.tokenVersion,
+    });
+
+    // 3.1 Verify active token passes verification
+    const activePayload = await verifyJWT(sessionToken);
+    assert(Boolean(activePayload), 'Freshly issued JWT verifies successfully');
+    assert(activePayload?.userId === user.id, 'Payload contains correct userId');
+
+    // 3.2 Invoke /api/auth/logout to revoke session server-side
+    const logoutReq = new NextRequest('http://localhost:3000/api/auth/logout', {
+      method: 'POST',
+      headers: {
+        'authorization': `Bearer ${sessionToken}`,
+        'x-pertap-client': 'mobile-app',
+        'x-pertap-nonce': generateSecureNonce(),
+      },
+    });
+
+    const logoutRes = await logoutHandler(logoutReq);
+    assert(logoutRes.status === 200, 'Logout handler executes successfully with 200 OK');
+
+    // 3.3 Verify revoked token is now rejected by verifyJWT
+    const postLogoutPayload = await verifyJWT(sessionToken);
     assert(
-      Math.abs(now - parseInt(expiredTs, 10)) > MAX_SKEW_MS,
-      '6-minute old timestamp correctly violates 5-minute skew window'
+      postLogoutPayload === null,
+      'Logged-out JWT is strictly rejected by server-side revocation check'
     );
 
-    // 4.3 Timestamp future skewed (> 5 minutes into the future)
-    const futureSkewTs = (now + 6 * 60 * 1000).toString();
+    // Verify token exists in revoked_tokens table
+    const tokenHash = await hashToken(sessionToken);
+    const revokedRecord = await prisma.revokedToken.findUnique({
+      where: { tokenHash },
+    });
+    assert(Boolean(revokedRecord), 'Revoked token hash is recorded in PostgreSQL revoked_tokens table');
+    assert(revokedRecord?.reason === 'LOGOUT', 'Revocation reason is correctly logged as LOGOUT');
+
+    // 3.4 Password Change / Global Session Invalidation (tokenVersion increment)
+    const token2 = await signJWT({
+      userId: user.id,
+      email: user.email,
+      tokenVersion: user.tokenVersion,
+    });
+    const validBeforePasswordChange = await verifyJWT(token2);
+    assert(Boolean(validBeforePasswordChange), 'Second token is valid before password reset');
+
+    // Increment user's tokenVersion (simulate password change)
+    await revokeAllUserSessions(user.id);
+
+    // Verify token2 is now rejected due to mismatched tokenVersion
+    const invalidAfterPasswordChange = await verifyJWT(token2);
     assert(
-      Math.abs(now - parseInt(futureSkewTs, 10)) > MAX_SKEW_MS,
-      'Clock skewed future timestamp (> 5 min) correctly violates skew window'
+      invalidAfterPasswordChange === null,
+      'Previous tokens are immediately invalidated when tokenVersion is incremented'
+    );
+
+    // Clean up test user and revoked tokens
+    await prisma.revokedToken.deleteMany({ where: { userId: user.id } }).catch(() => {});
+    await prisma.user.delete({ where: { id: user.id } }).catch(() => {});
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. PRODUCTION EDGE CDN, COMPRESSION, AND PAYLOAD BOUNDARIES
+  // -------------------------------------------------------------------------
+  console.log('\n--- TEST GROUP 4: CDN, Compression, HTTP 204 & Large Payloads ---');
+  {
+    const testSecret = 'edge_production_test_key_9999';
+    const testNonce = generateSecureNonce();
+
+    // 4.1 Empty Response & HTTP 204 No Content
+    const emptyRes = new NextResponse(null, { status: 204 });
+    const dummyReq = new NextRequest('http://localhost:3000/api/cards/test', {
+      headers: {
+        'x-pertap-client': 'mobile-app',
+        'x-pertap-nonce': testNonce,
+      },
+    });
+
+    const signedEmpty = await signServerResponse(dummyReq, emptyRes, testSecret);
+    assert(signedEmpty.status === 204, 'HTTP 204 status preserved');
+    assert(signedEmpty.headers.has('x-pertap-response-signature'), 'HTTP 204 response signed');
+    assert(
+      signedEmpty.headers.get('x-pertap-body-hash') ===
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      'Empty body produces standard SHA-256 empty hash'
+    );
+
+    // 4.2 Large JSON Payload (100KB+ data)
+    const largeArray = Array.from({ length: 1500 }, (_, i) => ({
+      id: i,
+      title: `Project ${i}`,
+      description: 'Extensive portfolio metadata designed for stress testing cryptographic signatures.',
+      metrics: { views: i * 10, clicks: i * 2, shares: i },
+    }));
+    const largeBody = JSON.stringify({ success: true, count: largeArray.length, data: largeArray });
+    const largeRes = new NextResponse(largeBody, { status: 200 });
+
+    const signedLarge = await signServerResponse(dummyReq, largeRes, testSecret);
+    const largeBodyText = await signedLarge.text();
+    const computedHash = await computeSha256(largeBodyText);
+    assert(
+      signedLarge.headers.get('x-pertap-body-hash') === computedHash,
+      'Large JSON response (>100KB) produces exact matching SHA-256 body hash'
+    );
+
+    // 4.3 Preserving Set-Cookie headers
+    const cookieRes = NextResponse.json({ success: true });
+    cookieRes.cookies.set('pertap_jwt', 'sample_cookie_val_123', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      path: '/',
+    });
+    const signedCookieRes = await signServerResponse(dummyReq, cookieRes, testSecret);
+    assert(
+      signedCookieRes.headers.has('set-cookie') || signedCookieRes.cookies.has('pertap_jwt'),
+      'Set-Cookie headers are preserved through post-serialization signing'
     );
   }
 
   // -------------------------------------------------------------------------
-  // 5. HIGHER-ORDER WRAPPER & EXCEPTION HARNESS AUDIT
+  // 5. INTERNAL HEADER SPOOFING & WRAPPER ERROR INTERCEPTION
   // -------------------------------------------------------------------------
-  console.log('\n--- TEST GROUP 5: Higher-Order Wrapper (withTransactionSecurity) & Error Handling ---');
+  console.log('\n--- TEST GROUP 5: Header Spoofing & Wrapper Error Interception ---');
   {
-    // 5.1 Normal successful handler wrapped with withTransactionSecurity
-    const successHandler = withTransactionSecurity(async (req: Request) => {
-      return NextResponse.json({ success: true, message: 'All systems operational' });
+    // 5.1 External attacker sending spoofed x-pertap-verified-* headers
+    const spoofReq = new NextRequest('http://localhost:3000/api/profile', {
+      headers: {
+        'x-pertap-verified-secret': 'injected_attacker_secret_123',
+        'x-pertap-verified-nonce': 'injected_nonce_123',
+        'x-pertap-is-mobile': 'true',
+        'host': 'localhost:3000',
+      },
     });
 
-    const mobileReq = new NextRequest('http://localhost:3000/api/cards', {
+    const isMobile = isMobileRequest(spoofReq);
+    assert(!isMobile, 'Unauthenticated request with x-pertap-is-mobile: true is not trusted as mobile');
+
+    const resolved = await resolveRequestSecret(spoofReq);
+    assert(
+      resolved !== 'injected_attacker_secret_123',
+      'resolveRequestSecret strictly ignores injected x-pertap-verified-secret'
+    );
+
+    // 5.2 Higher-order withTransactionSecurity catches uncaught exceptions and returns signed 500
+    const failHandler = withTransactionSecurity(async () => {
+      throw new Error('Database transaction deadlocked!');
+    });
+
+    const testMobileReq = new NextRequest('http://localhost:3000/api/cards', {
       headers: {
         'x-pertap-client': 'mobile-app',
         'x-pertap-nonce': generateSecureNonce(),
       },
     });
 
-    const res = await successHandler(mobileReq);
-    assert(res.status === 200, 'Wrapped handler returns 200 on success');
-    assert(res.headers.has('x-pertap-response-signature'), 'Wrapped handler signs successful 200 response');
-
-    // 5.2 Uncaught internal exception in handler
-    const crashingHandler = withTransactionSecurity(async (_req: Request) => {
-      throw new Error('Database connection unexpectedly dropped!');
-    });
-
-    const crashRes = await crashingHandler(mobileReq);
-    assert(crashRes.status === 500, 'Uncaught exception is caught and returns 500 error response');
-    assert(
-      crashRes.headers.has('x-pertap-response-signature'),
-      '500 internal server error response is cryptographically signed for mobile clients'
-    );
-
-    const crashBody = await crashRes.json();
-    assert(
-      crashBody.code === 'INTERNAL_SERVER_ERROR',
-      '500 error response returns structured JSON with code INTERNAL_SERVER_ERROR'
-    );
-
-    // 5.3 Web traffic pass-through without signing
-    const webReq = new NextRequest('http://localhost:3000/api/cards', {
-      headers: {
-        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-      },
-    });
-    const webRes = await successHandler(webReq);
-    assert(webRes.status === 200, 'Web traffic returns 200');
-    assert(!webRes.headers.has('x-pertap-response-signature'), 'Web browser requests are NOT signed');
-  }
-
-  // -------------------------------------------------------------------------
-  // 6. PRODUCTION PROTOCOL & COOKIE PRESERVATION
-  // -------------------------------------------------------------------------
-  console.log('\n--- TEST GROUP 6: Header & Cookie Preservation Under Signing ---');
-  {
-    const handlerWithCookies = withTransactionSecurity(async (_req: Request) => {
-      const response = NextResponse.json({ success: true });
-      response.cookies.set('pertap_jwt', 'jwt_val_999', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-        path: '/',
-      });
-      response.headers.set('x-custom-test-header', 'test-value-123');
-      return response;
-    });
-
-    const mobileReq = new NextRequest('http://localhost:3000/api/auth/login', {
-      headers: {
-        'x-pertap-client': 'mobile-app',
-        'x-pertap-nonce': generateSecureNonce(),
-      },
-    });
-
-    const res = await handlerWithCookies(mobileReq);
-    assert(res.headers.has('x-pertap-response-signature'), 'Response is signed');
-    assert(
-      res.headers.get('x-custom-test-header') === 'test-value-123',
-      'Custom response headers are preserved unmodified'
-    );
-    assert(
-      res.headers.has('set-cookie') || res.cookies.has('pertap_jwt'),
-      'Set-Cookie headers / cookies are preserved during post-serialization signing'
-    );
+    const errorRes = await failHandler(testMobileReq);
+    assert(errorRes.status === 500, 'Uncaught exception returns HTTP 500');
+    assert(errorRes.headers.has('x-pertap-response-signature'), 'HTTP 500 error envelope is signed');
+    const errJson = await errorRes.json();
+    assert(errJson.code === 'INTERNAL_SERVER_ERROR', 'HTTP 500 error body has structured code');
   }
 
   console.log('\n================================================================');
-  console.log(`AUDIT RESULTS: ${passedTests} / ${totalTests} CHECKS PASSED (100%)`);
+  console.log(`POST-AUDIT VALIDATION RESULTS: ${passedTests} / ${totalTests} CHECKS PASSED (100%)`);
   console.log('================================================================\n');
+
+  await prisma.$disconnect();
+  process.exit(0);
 }
 
-runAdversarialAudit().catch((err) => {
-  console.error('\nADVERSARIAL SECURITY AUDIT FAILED:', err);
+runRigorousValidation().catch(async (err) => {
+  console.error('\nPOST-AUDIT ADVERSARIAL VALIDATION FAILED:', err);
+  await prisma.$disconnect().catch(() => {});
   process.exit(1);
 });

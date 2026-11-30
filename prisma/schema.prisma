@@ -22,6 +22,8 @@ model User {
   passwordHash        String?
   connectionCount     Int              @default(0)
   profileReady        Boolean          @default(false)
+  tokenVersion        Int              @default(0) @map("token_version")
+  passwordChangedAt   DateTime         @default(now()) @map("password_changed_at")
   profile             Profile?
   sharingSettings     SharingSettings?
   createdAt           DateTime         @default(now())
@@ -596,6 +598,30 @@ model BlockedIp {
 
   @@index([ipAddress])
   @@map("blocked_ips")
+}
+
+model TransactionNonce {
+  id        String   @id @default(uuid())
+  nonce     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([nonce])
+  @@index([expiresAt])
+  @@map("transaction_nonces")
+}
+
+model RevokedToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique @map("token_hash")
+  userId    Int?     @map("user_id")
+  reason    String   @default("LOGOUT") // LOGOUT, PASSWORD_RESET, ACCOUNT_DELETION, ADMIN_REVOCATION
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("revoked_tokens")
 }
 
 // ═══════════════════════════════════════════════════════════════

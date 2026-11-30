@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { deriveHandshakeKey, withTransactionSecurity } from '@/lib/security';
+import { deriveHandshakeKey } from '@/lib/security';
 
-export const GET = withTransactionSecurity(async (request: Request) => {
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request) {
   const handshakeToken = `hs_${Date.now()}_${crypto.randomBytes(16).toString('hex')}`;
   const transactionKey = await deriveHandshakeKey(handshakeToken);
 
@@ -12,5 +14,5 @@ export const GET = withTransactionSecurity(async (request: Request) => {
     transactionKey,
     expiresIn: 86400, // 24 hours
   });
-});
+}
 

@@ -14,12 +14,26 @@ class _TestHttpOverrides extends HttpOverrides {
 
 class _MockHttpClient implements HttpClient {
   @override
+  Future<HttpClientRequest> getUrl(Uri url) => Future.value(_MockHttpClientRequest());
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => _MockHttpClientRequest();
 }
 
 class _MockHttpClientRequest implements HttpClientRequest {
   @override
+  final HttpHeaders headers = _MockHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() => Future.value(_MockHttpClientResponse());
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => _MockHttpClientResponse();
+}
+
+class _MockHttpHeaders implements HttpHeaders {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
 
 class _MockHttpClientResponse implements HttpClientResponse {

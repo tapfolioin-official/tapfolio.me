@@ -15,9 +15,10 @@ class SecurityException implements Exception {
 /// Explicit documented policy for endpoint response signature requirements.
 class EndpointSecurityPolicy {
   /// Set of API paths where response signing is explicitly not required
-  /// (e.g., public health checks, raw binary asset downloads, or public static version endpoints).
+  /// (e.g., public health checks, ephemeral bootstrap handshake, or static version checks).
   static const Set<String> _unsignedEndpoints = {
     '/api/version',
+    '/api/auth/handshake',
   };
 
   /// Determines whether the endpoint mandates a cryptographic HMAC response signature.
@@ -117,8 +118,10 @@ class TransactionSecurityService {
     if (_envSecret.isNotEmpty) {
       return _envSecret;
     }
-    // Fallback baseline key for unauthenticated initial bootstrapping
-    return 'tapfolio_master_sec_2026_9f8a3c1e5b7d';
+    throw const SecurityException(
+      'No active transaction signing key provisioned. '
+      'An ephemeral handshake credential or active session key is required.',
+    );
   }
 
   /// Generates a cryptographically random 32-character hexadecimal nonce.

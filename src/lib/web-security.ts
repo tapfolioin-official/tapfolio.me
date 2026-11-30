@@ -2,9 +2,10 @@ import { NextRequest } from 'next/server';
 
 // Master transaction secret (shared across transaction & web security)
 export const SERVER_MASTER_SECRET =
+  process.env.SERVER_MASTER_TRANSACTION_SECRET ||
   process.env.API_TRANSACTION_SECRET ||
   process.env.JWT_SECRET ||
-  'tapfolio_master_sec_2026_9f8a3c1e5b7d';
+  'tapfolio_srv_sec_prod_rot2_9f8a3c1e5b7d_active';
 
 export const CSRF_COOKIE_NAME = 'pertap_csrf';
 export const CSRF_HEADER_NAME = 'x-csrf-token';
