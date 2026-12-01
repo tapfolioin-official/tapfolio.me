@@ -153,7 +153,10 @@ export async function analyzeDeviation(
 
 /**
  * Updates an entity's baseline asynchronously as normal verified activity occurs.
- * Adapts to legitimate behavioral shifts using an exponential moving average.
+ * Adapts to legitimate behavioral shifts using an exponential moving average while
+ * enforcing baseline poisoning resistance:
+ * - Unverified, failed-auth, or suspicious events never add IPs, devices, locations, or hours.
+ * - Request rate increases are clamped to max +25% per update window.
  */
 export async function recordBaselineActivity(
   entityType: UebaEntityType,
@@ -163,17 +166,43 @@ export async function recordBaselineActivity(
     device?: string;
     location?: string;
     hourOfDay?: number;
+    currentReqPerMin?: number;
     isSuccessfulAuth?: boolean;
+    isSuspicious?: boolean;
+    isVerifiedActivity?: boolean;
   }
 ): Promise<void> {
   const window: UebaDetectionWindow = '24h';
   const currentBaseline = await getEntityBaseline(entityType, entityId, window);
 
+  // Baseline poisoning resistance: never learn network/device/time attributes from failed or suspicious events
+  const isTrusted =
+    activity.isSuspicious !== true &&
+    activity.isSuccessfulAuth !== false &&
+    activity.isVerifiedActivity !== false;
+
+  if (!isTrusted) {
+    // Only update failedLoginRatio via bounded EMA without adding untrusted IPs/devices/hours
+    const updatedFailedRatio = Number(
+      Math.min(1.0, currentBaseline.failedLoginRatio * 0.9 + 0.1).toFixed(4)
+    );
+    const hardenedMetrics: BaselineMetrics = {
+      ...currentBaseline,
+      failedLoginRatio: updatedFailedRatio,
+      lastUpdated: new Date().toISOString(),
+    };
+    baselineCache.set(getCacheKey(entityType, entityId, window), {
+      baseline: hardenedMetrics,
+      cachedAt: Date.now(),
+    });
+    return;
+  }
+
   const hour = activity.hourOfDay ?? new Date().getHours();
   const updatedHours = Array.from(new Set([...currentBaseline.typicalHours, hour])).sort((a, b) => a - b);
 
   const cleanIp = activity.ipAddress ? activity.ipAddress.split(',')[0].trim() : null;
-  const updatedIps = cleanIp
+  const updatedIps = cleanIp && cleanIp !== 'unknown'
     ? Array.from(new Set([cleanIp, ...currentBaseline.knownIps])).slice(0, 15) // Track up to 15 recent legitimate IPs
     : currentBaseline.knownIps;
 
@@ -187,8 +216,23 @@ export async function recordBaselineActivity(
     ? Array.from(new Set([cleanLocation, ...currentBaseline.knownLocations])).slice(0, 8)
     : currentBaseline.knownLocations;
 
+  // Clamp rate baseline increases to at most +25% per window to prevent rate-inflation poisoning
+  let updatedAvgReq = currentBaseline.avgReqPerMin;
+  let updatedPeakReq = currentBaseline.peakReqPerMin;
+  if (typeof activity.currentReqPerMin === 'number' && activity.currentReqPerMin > 0) {
+    const clampedSample = Math.min(activity.currentReqPerMin, currentBaseline.avgReqPerMin * 1.25);
+    updatedAvgReq = Number((currentBaseline.avgReqPerMin * 0.8 + clampedSample * 0.2).toFixed(2));
+    const clampedPeak = Math.min(activity.currentReqPerMin, currentBaseline.peakReqPerMin * 1.25);
+    if (clampedPeak > currentBaseline.peakReqPerMin) {
+      updatedPeakReq = Number(clampedPeak.toFixed(2));
+    }
+  }
+
   const newMetrics: BaselineMetrics = {
     ...currentBaseline,
+    avgReqPerMin: updatedAvgReq,
+    peakReqPerMin: updatedPeakReq,
+    failedLoginRatio: Number((currentBaseline.failedLoginRatio * 0.95).toFixed(4)),
     typicalHours: updatedHours,
     knownIps: updatedIps,
     knownDevices: updatedDevices,
@@ -226,5 +270,39 @@ export async function recordBaselineActivity(
     });
   } catch (err) {
     // Graceful silent error in case of concurrent upsert or connection blip
+  }
+}
+
+/**
+ * Incorporates analyst false-positive feedback into the entity's trusted baseline
+ * so legitimate recurring behavior is not re-flagged.
+ */
+export async function tuneBaselineFromFalsePositive(alertId: string): Promise<boolean> {
+  try {
+    const alert = await prisma.securityAlert.findUnique({
+      where: { id: alertId },
+      select: {
+        entityType: true,
+        entityId: true,
+        ipAddress: true,
+        evidence: true,
+      },
+    });
+    if (!alert) return false;
+
+    const evidence = (alert.evidence || {}) as Record<string, any>;
+    await recordBaselineActivity(
+      alert.entityType as UebaEntityType,
+      alert.entityId,
+      {
+        ipAddress: alert.ipAddress || evidence.ipAddress,
+        device: evidence.device || evidence.userAgent,
+        location: evidence.location,
+        isVerifiedActivity: true,
+      }
+    );
+    return true;
+  } catch (_) {
+    return false;
   }
 }

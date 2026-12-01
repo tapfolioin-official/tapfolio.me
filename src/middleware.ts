@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyJWT } from './lib/auth';
 import { ROUTES } from './config/routes';
-import { verifyTransactionSecurity, generateResponseSignature, secureJsonResponse } from './lib/security';
+import { verifyTransactionSecurity, generateResponseSignature, secureJsonResponse } from './lib/edge-security';
 import {
   isAllowedOrigin,
   isAllowedHost,

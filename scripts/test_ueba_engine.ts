@@ -190,6 +190,71 @@ async function runUebaTestSuite() {
         path: '/api/auth/login',
       });
       assert(hmacRes.detected === true && hmacRes.category === 'HMAC_MISMATCH', 'Signature integrity failure detected as HMAC_MISMATCH');
+
+      // 4. Baseline poisoning resistance
+      const poisonUser = `user:poison_test_${Date.now()}`;
+      await recordBaselineActivity('USER', poisonUser, {
+        ipAddress: '10.0.0.1',
+        device: 'LegitimateDevice/1.0',
+        isSuccessfulAuth: true,
+      });
+      await recordBaselineActivity('USER', poisonUser, {
+        ipAddress: '203.0.113.99',
+        device: 'AttackerBot/9.9',
+        isSuccessfulAuth: false,
+        isSuspicious: true,
+      });
+      const poisonDev = await analyzeDeviation('USER', poisonUser, {
+        ipAddress: '203.0.113.99',
+        device: 'AttackerBot/9.9',
+      });
+      assert(
+        poisonDev.isNewIp && poisonDev.isNewDevice,
+        'Baseline poisoning resistance: failed/suspicious activity does not pollute knownIps or knownDevices'
+      );
+
+      // 5. Distributed attack correlation across >= 3 distinct IPs
+      let distDetected = false;
+      for (let i = 1; i <= 5; i++) {
+        const distRes = await evaluateThreatEvent({
+          eventType: 'FAILED_LOGIN',
+          severity: 'MEDIUM',
+          clientType: 'web',
+          ipAddress: `198.18.0.${i}`,
+          path: '/api/auth/login-dist-test',
+          detail: 'Distributed attack probe',
+          metadata: { email: 'victim@tapfolio.me' },
+        });
+        if (distRes.detected && distRes.category === 'CREDENTIAL_STUFFING') {
+          distDetected = true;
+        }
+      }
+      assert(distDetected, 'Distributed attack correlation detects coordinated failed logins across >= 3 distinct IPs');
+
+      // 6. Automated bot & data exfiltration & suspicious account mod
+      const botRes = await evaluateThreatEvent({
+        eventType: 'REQUEST',
+        severity: 'LOW',
+        clientType: 'web',
+        ipAddress: '198.18.1.50',
+        path: '/api/cards',
+        method: 'POST',
+        detail: 'Scripted POST',
+        metadata: { userAgent: 'python-requests/2.31.0' },
+      });
+      assert(botRes.detected === true && botRes.category === 'AUTOMATED_BOT', 'Automated bot fingerprint detected as AUTOMATED_BOT');
+
+      const exfilRes = await evaluateThreatEvent({
+        eventType: 'DATA_EXPORT',
+        severity: 'HIGH',
+        clientType: 'web',
+        userId: 7777,
+        ipAddress: '198.18.1.51',
+        path: '/api/admin/export',
+        detail: 'Large export',
+        metadata: { exportBytes: 12_000_000 },
+      });
+      assert(exfilRes.detected === true && exfilRes.category === 'DATA_EXFILTRATION', 'Large export detected as DATA_EXFILTRATION');
     }
 
     // -------------------------------------------------------------------------

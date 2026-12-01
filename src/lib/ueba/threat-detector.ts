@@ -33,6 +33,8 @@ interface CorrelationEntry {
 
 const ipHistory = new Map<string, CorrelationEntry[]>();
 const userHistory = new Map<number, CorrelationEntry[]>();
+// Global distributed attack correlation: endpoint path -> list of { ipAddress, timestamp, email }
+const globalFailedLoginHistory = new Map<string, Array<{ ipAddress: string; timestamp: number; email?: string }>>();
 const CORRELATION_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 
 function pruneOldEvents(history: Map<any, CorrelationEntry[]>, key: any, now: number) {
@@ -78,7 +80,7 @@ export async function evaluateThreatEvent(event: EntityEventPayload): Promise<Th
       eventType: event.eventType,
       timestamp: now,
       path: event.path,
-      metadata: event.metadata,
+      metadata: { ...event.metadata, ipAddress: cleanIp },
     });
   }
 
@@ -154,6 +156,50 @@ export async function evaluateThreatEvent(event: EntityEventPayload): Promise<Th
         },
         recommendedResponse: playbook.response,
         autoAction: 'BLOCK_IP',
+      };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // RULE 2B: Distributed Attack Correlation
+  // Coordinated failed logins across >= 3 distinct IPs targeting common endpoint
+  // ---------------------------------------------------------------------------
+  if (event.eventType === 'FAILED_LOGIN' && cleanIp !== 'unknown') {
+    const endpointKey = path || '/api/auth/login';
+    const existingGlobal = (globalFailedLoginHistory.get(endpointKey) || []).filter(
+      (e) => now - e.timestamp < CORRELATION_WINDOW_MS
+    );
+    existingGlobal.push({
+      ipAddress: cleanIp,
+      timestamp: now,
+      email: event.metadata?.email ? String(event.metadata.email).toLowerCase() : undefined,
+    });
+    globalFailedLoginHistory.set(endpointKey, existingGlobal);
+
+    const distinctIps = new Set(existingGlobal.map((e) => e.ipAddress));
+    if (distinctIps.size >= 3 && existingGlobal.length >= 5) {
+      const { riskScore, severity } = calculateRiskScore('CREDENTIAL_STUFFING', {
+        eventCount: existingGlobal.length,
+        targetPath: endpointKey,
+      });
+      const playbook = getThreatPlaybook('CREDENTIAL_STUFFING');
+
+      return {
+        detected: true,
+        category: 'CREDENTIAL_STUFFING',
+        severity,
+        riskScore,
+        title: `Distributed Credential Attack (${distinctIps.size} distinct IPs)`,
+        description: `Coordinated authentication failures detected across ${distinctIps.size} distinct IP addresses targeting ${endpointKey}.`,
+        explanation: playbook.explanation,
+        evidence: {
+          distinctIpCount: distinctIps.size,
+          totalAttempts: existingGlobal.length,
+          sampleIps: Array.from(distinctIps).slice(0, 5),
+          targetPath: endpointKey,
+        },
+        recommendedResponse: playbook.response,
+        autoAction: 'TEMPORARY_RATE_LIMIT',
       };
     }
   }
@@ -401,6 +447,173 @@ export async function evaluateThreatEvent(event: EntityEventPayload): Promise<Th
         ipAddress: cleanIp,
         path,
         recordCount: event.metadata?.bulkAccessCount,
+      },
+      recommendedResponse: playbook.response,
+      autoAction: 'NOTIFY_ADMIN',
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // RULE 11: Suspicious Session Activity
+  // Simultaneous active sessions from distinct IPs within 10 mins or explicit anomaly
+  // ---------------------------------------------------------------------------
+  if (
+    event.eventType === 'SESSION_ANOMALY' ||
+    event.eventType === 'CONCURRENT_SESSION' ||
+    (userId && event.eventType === 'LOGIN_SUCCESS' && cleanIp !== 'unknown')
+  ) {
+    const distinctLoginIps = new Set(
+      recentUserEvents
+        .filter((e) => e.eventType === 'LOGIN_SUCCESS' && e.metadata?.ipAddress)
+        .map((e) => String(e.metadata?.ipAddress))
+    );
+    if (cleanIp !== 'unknown' && event.eventType === 'LOGIN_SUCCESS') {
+      distinctLoginIps.add(cleanIp);
+    }
+
+    if (
+      event.eventType === 'SESSION_ANOMALY' ||
+      event.eventType === 'CONCURRENT_SESSION' ||
+      distinctLoginIps.size >= 3
+    ) {
+      const { riskScore, severity } = calculateRiskScore('SUSPICIOUS_SESSION', {
+        eventCount: Math.max(1, distinctLoginIps.size),
+        targetPath: path,
+        hasNewDeviceOrIp: true,
+      });
+      const playbook = getThreatPlaybook('SUSPICIOUS_SESSION');
+
+      return {
+        detected: true,
+        category: 'SUSPICIOUS_SESSION',
+        severity,
+        riskScore,
+        title: 'Suspicious Concurrent Session / Geographic Anomaly',
+        description: 'Multiple active sessions or rapid IP switching detected for the same user identity.',
+        explanation: playbook.explanation,
+        evidence: {
+          userId,
+          ipAddress: cleanIp,
+          distinctIps: Array.from(distinctLoginIps),
+        },
+        recommendedResponse: playbook.response,
+        autoAction: 'REVOKE_SESSION',
+      };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // RULE 12: Suspicious Account Modification Patterns
+  // >= 3 rapid credential/profile/settings mutations within 10 minutes
+  // ---------------------------------------------------------------------------
+  if (
+    userId &&
+    ['PROFILE_UPDATE', 'PASSWORD_RESET', 'EMAIL_CHANGE', 'SETTINGS_UPDATE'].includes(event.eventType)
+  ) {
+    const modCount = recentUserEvents.filter((e) =>
+      ['PROFILE_UPDATE', 'PASSWORD_RESET', 'EMAIL_CHANGE', 'SETTINGS_UPDATE'].includes(e.eventType)
+    ).length;
+
+    if (modCount >= 3) {
+      const { riskScore, severity } = calculateRiskScore('SUSPICIOUS_ACCOUNT_MOD', {
+        eventCount: modCount,
+        targetPath: path,
+      });
+      const playbook = getThreatPlaybook('SUSPICIOUS_ACCOUNT_MOD');
+
+      return {
+        detected: true,
+        category: 'SUSPICIOUS_ACCOUNT_MOD',
+        severity,
+        riskScore,
+        title: `Suspicious Account Modification Burst (${modCount} changes)`,
+        description: `User executed ${modCount} rapid profile or credential modifications within 10 minutes.`,
+        explanation: playbook.explanation,
+        evidence: {
+          userId,
+          ipAddress: cleanIp,
+          modificationCount: modCount,
+          path,
+        },
+        recommendedResponse: playbook.response,
+        autoAction: 'FLAG_ACCOUNT_REVIEW',
+      };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // RULE 13: Automated Bot-Like Behavior
+  // Programmatic scraper/headless fingerprints on API mutation or auth routes
+  // ---------------------------------------------------------------------------
+  const userAgentLower = String(event.metadata?.userAgent || '').toLowerCase();
+  const isAutomatedUa =
+    userAgentLower.includes('python-requests') ||
+    userAgentLower.includes('scrapy') ||
+    userAgentLower.includes('headless') ||
+    userAgentLower.includes('phantomjs') ||
+    userAgentLower.includes('selenium') ||
+    userAgentLower.includes('puppeteer') ||
+    (userAgentLower.startsWith('curl/') && event.method && event.method !== 'GET');
+
+  if (event.eventType === 'BOT_DETECTED' || isAutomatedUa) {
+    const botEvents = recentIpEvents.filter((e) => e.eventType === 'BOT_DETECTED').length;
+    const { riskScore, severity } = calculateRiskScore('AUTOMATED_BOT', {
+      eventCount: Math.max(1, botEvents),
+      targetPath: path,
+    });
+    const playbook = getThreatPlaybook('AUTOMATED_BOT');
+
+    return {
+      detected: true,
+      category: 'AUTOMATED_BOT',
+      severity,
+      riskScore,
+      title: 'Automated Bot / Scripted Client Detected',
+      description: 'Request telemetry matches programmatic automation or headless browser fingerprints.',
+      explanation: playbook.explanation,
+      evidence: {
+        ipAddress: cleanIp,
+        path,
+        userAgent: event.metadata?.userAgent,
+      },
+      recommendedResponse: playbook.response,
+      autoAction: 'TEMPORARY_RATE_LIMIT',
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // RULE 14: Potential Data Exfiltration Patterns
+  // Large data export payloads or consecutive export requests
+  // ---------------------------------------------------------------------------
+  const exportBytes = Number(event.metadata?.exportBytes || 0);
+  const consecutiveExports = recentUserEvents.filter(
+    (e) => e.eventType === 'DATA_EXPORT' || e.eventType === 'DATA_EXFILTRATION'
+  ).length;
+
+  if (
+    event.eventType === 'DATA_EXFILTRATION' ||
+    (event.eventType === 'DATA_EXPORT' && (exportBytes > 5_000_000 || consecutiveExports >= 3))
+  ) {
+    const { riskScore, severity } = calculateRiskScore('DATA_EXFILTRATION', {
+      eventCount: Math.max(1, consecutiveExports),
+      targetPath: path,
+    });
+    const playbook = getThreatPlaybook('DATA_EXFILTRATION');
+
+    return {
+      detected: true,
+      category: 'DATA_EXFILTRATION',
+      severity,
+      riskScore,
+      title: 'Potential Data Exfiltration Pattern Detected',
+      description: 'Unusually large data export or consecutive bulk export operations exceeded baseline thresholds.',
+      explanation: playbook.explanation,
+      evidence: {
+        userId,
+        ipAddress: cleanIp,
+        exportBytes,
+        consecutiveExports,
+        path,
       },
       recommendedResponse: playbook.response,
       autoAction: 'NOTIFY_ADMIN',

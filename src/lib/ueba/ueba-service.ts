@@ -14,7 +14,7 @@ import {
   UserRiskSummary,
 } from './types';
 import { evaluateThreatEvent } from './threat-detector';
-import { recordBaselineActivity } from './baseline-engine';
+import { recordBaselineActivity, tuneBaselineFromFalsePositive } from './baseline-engine';
 import { blockIp } from '@/lib/security-monitor';
 import { revokeAllUserSessions } from '@/lib/session-revocation';
 
@@ -49,17 +49,36 @@ export async function recordUebaEvent(event: EntityEventPayload) {
     console.warn('[UEBA] Error persisting security event to DB:', err);
   }
 
-  // 2. Update behavioral baseline asynchronously
+  // 2. Update behavioral baseline asynchronously (with baseline poisoning resistance)
+  const SUSPICIOUS_EVENT_TYPES = new Set([
+    'FAILED_LOGIN',
+    'HMAC_MISMATCH',
+    'REPLAY_ATTACK',
+    'CSRF_VIOLATION',
+    'RATE_LIMIT_EXCEEDED',
+    'UNTRUSTED_ORIGIN',
+    'PRIVILEGE_ESCALATION',
+    'UNAUTHORIZED_ACCESS',
+    'REQUEST_SPIKE',
+    'BOT_DETECTED',
+    'DATA_EXFILTRATION',
+  ]);
+  const isSuspiciousEvent = SUSPICIOUS_EVENT_TYPES.has(event.eventType) || event.severity === 'HIGH' || event.severity === 'CRITICAL';
+
   if (userId) {
     recordBaselineActivity('USER', `user:${userId}`, {
       ipAddress: cleanIp,
       device: event.metadata?.userAgent,
-      isSuccessfulAuth: event.eventType === 'LOGIN_SUCCESS',
+      isSuccessfulAuth: event.eventType === 'LOGIN_SUCCESS' ? true : event.eventType === 'FAILED_LOGIN' ? false : undefined,
+      isSuspicious: isSuspiciousEvent,
+      isVerifiedActivity: !isSuspiciousEvent,
     }).catch(() => {});
   }
   if (cleanIp !== 'unknown') {
     recordBaselineActivity('IP', `ip:${cleanIp}`, {
       ipAddress: cleanIp,
+      isSuspicious: isSuspiciousEvent,
+      isVerifiedActivity: !isSuspiciousEvent,
     }).catch(() => {});
   }
 
@@ -536,6 +555,10 @@ export async function updateAlertStatus(
         actionTaken: data.status === 'FALSE_POSITIVE' ? 'FALSE_POSITIVE_FLAGGED' : 'STATUS_CHANGED',
       },
     });
+  }
+
+  if (data.status === 'FALSE_POSITIVE') {
+    await tuneBaselineFromFalsePositive(alertId);
   }
 
   return updated;

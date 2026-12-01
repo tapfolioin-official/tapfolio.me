@@ -344,6 +344,61 @@ async function runRigorousValidation() {
     assert(errJson.code === 'INTERNAL_SERVER_ERROR', 'HTTP 500 error body has structured code');
   }
 
+  console.log('\n--- TEST GROUP 6: API Route Wrapper Replay & Session Revocation Gate ---');
+  {
+    const okHandler = withTransactionSecurity(async () => {
+      return NextResponse.json({ ok: true });
+    });
+
+    // 6.1 Authoritative PostgreSQL replay rejection in withTransactionSecurity
+    const sharedNonce = generateSecureNonce();
+    const nowTs = Date.now().toString();
+    const req1 = new NextRequest('http://localhost:3000/api/cards', {
+      headers: {
+        'x-pertap-client': 'mobile-app',
+        'x-pertap-nonce': sharedNonce,
+        'x-pertap-timestamp': nowTs,
+      },
+    });
+    const req2 = new NextRequest('http://localhost:3000/api/cards', {
+      headers: {
+        'x-pertap-client': 'mobile-app',
+        'x-pertap-nonce': sharedNonce,
+        'x-pertap-timestamp': nowTs,
+      },
+    });
+
+    const res1 = await okHandler(req1);
+    assert(res1.status === 200, 'withTransactionSecurity accepts first request with fresh nonce');
+
+    const res2 = await okHandler(req2);
+    assert(res2.status === 403, 'withTransactionSecurity rejects replayed nonce with 403');
+    const res2Json = await res2.json();
+    assert(res2Json.code === 'NONCE_REPLAY', 'Replayed nonce returns NONCE_REPLAY code');
+
+    // Cleanup nonce
+    await prisma.transactionNonce.deleteMany({ where: { nonce: sharedNonce } }).catch(() => {});
+
+    // 6.2 Revoked JWT rejection in withTransactionSecurity
+    const stolenToken = await signJWT({ userId: 999999, email: 'revoked@tapfolio.me', tokenVersion: 0 });
+    await revokeToken(stolenToken, undefined, 'ADMIN_REVOKE');
+
+    const revokedReq = new NextRequest('http://localhost:3000/api/cards', {
+      headers: {
+        'authorization': `Bearer ${stolenToken}`,
+      },
+    });
+    const revokedRes = await okHandler(revokedReq);
+    assert(revokedRes.status === 401, 'withTransactionSecurity rejects revoked JWT with 401');
+    const revokedJson = await revokedRes.json();
+    assert(revokedJson.code === 'SESSION_REVOKED', 'Revoked JWT returns SESSION_REVOKED code');
+
+    // Cleanup revoked token
+    const { hashToken } = await import('../src/lib/auth');
+    const stolenHash = await hashToken(stolenToken);
+    await prisma.revokedToken.deleteMany({ where: { tokenHash: stolenHash } }).catch(() => {});
+  }
+
   console.log('\n================================================================');
   console.log(`POST-AUDIT VALIDATION RESULTS: ${passedTests} / ${totalTests} CHECKS PASSED (100%)`);
   console.log('================================================================\n');

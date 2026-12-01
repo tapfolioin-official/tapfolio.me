@@ -1,4 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  registerAndVerifyDistributedNonce,
+  resetDistributedNonceCache,
+} from './distributed-nonce';
+import { isTokenRevoked, verifyJWTWithDatabase } from './session-revocation';
+import { verifyJWT } from './auth';
+
+export { registerAndVerifyDistributedNonce, resetDistributedNonceCache };
 
 // Server-side master transaction secret (stored in server env, never sent to clients)
 // Rotated secret completely eliminates the previously disclosed pre-auth fallback key
@@ -73,9 +81,6 @@ export async function registerAndVerifyNonce(
   nonceCache.set(nonce, reqTime + MAX_CLOCK_SKEW_MS);
   return { valid: true };
 }
-
-// Alias for backwards compatibility
-export const registerAndVerifyDistributedNonce = registerAndVerifyNonce;
 
 /**
  * Resets the in-memory nonce cache (for automated test runner isolation).
@@ -438,17 +443,91 @@ export async function secureJsonResponse(
   return signServerResponse(request, rawResponse, explicitSecret);
 }
 
+function extractRequestToken(request: Request | NextRequest): string | undefined {
+  let token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) {
+    token = request.headers.get('x-pertap-token') ?? undefined;
+  }
+  if (!token) {
+    const rawCookies = request.headers.get('cookie') || '';
+    const match = rawCookies.match(/pertap_jwt=([^;]+)/);
+    token = (request as any).cookies?.get?.('pertap_jwt')?.value || match?.[1];
+  }
+  return token && token.trim().length > 0 ? token.trim() : undefined;
+}
+
+function isAuthBootstrapRoute(pathname: string): boolean {
+  return (
+    pathname === '/api/auth/login' ||
+    pathname === '/api/auth/register' ||
+    pathname === '/api/auth/handshake' ||
+    pathname === '/api/auth/google'
+  );
+}
+
 /**
  * Higher-Order Route Handler wrapping Next.js App Router API handlers.
- * Enforces final-response cryptographic signing for mobile clients while passing
- * web traffic through untouched. Automatically catches unhandled exceptions and returns
- * signed 500 error responses.
+ * Enforces authoritative PostgreSQL distributed replay protection, server-side
+ * session revocation, and final-response cryptographic signing for mobile clients
+ * while passing web traffic through cleanly. Automatically catches unhandled exceptions
+ * and returns signed 500 error responses.
  */
 export function withTransactionSecurity<T extends any[]>(
   handler: (request: any, ...args: T) => Promise<Response | NextResponse> | Response | NextResponse
 ) {
   return async (request: Request | NextRequest, ...args: T): Promise<NextResponse> => {
     try {
+      const pathname = (request as any).nextUrl?.pathname || new URL(request.url, 'http://localhost').pathname;
+
+      // 1. Authoritative Distributed Replay Protection (PostgreSQL transaction_nonces)
+      if (isMobileRequest(request)) {
+        const nonce = request.headers.get('x-pertap-nonce');
+        const timestamp = request.headers.get('x-pertap-timestamp');
+        if (nonce && timestamp) {
+          const reqTime = parseInt(timestamp, 10);
+          if (!isNaN(reqTime)) {
+            const nonceCheck = await registerAndVerifyDistributedNonce(nonce, reqTime);
+            if (!nonceCheck.valid) {
+              return await secureJsonResponse(
+                request,
+                {
+                  error: nonceCheck.error || 'Replay attack detected: Transaction nonce has already been consumed.',
+                  code: 'NONCE_REPLAY',
+                },
+                { status: 403 }
+              );
+            }
+          }
+        }
+      }
+
+      // 2. Authoritative Server-Side Session Revocation & tokenVersion Enforcement
+      if (!isAuthBootstrapRoute(pathname)) {
+        const token = extractRequestToken(request);
+        if (token) {
+          const revoked = await isTokenRevoked(token);
+          if (revoked) {
+            return await secureJsonResponse(
+              request,
+              { error: 'Session has been revoked. Please sign in again.', code: 'SESSION_REVOKED' },
+              { status: 401 }
+            );
+          }
+
+          const jwtData = await verifyJWT(token);
+          if (jwtData) {
+            const verifiedWithDb = await verifyJWTWithDatabase(token);
+            if (!verifiedWithDb) {
+              return await secureJsonResponse(
+                request,
+                { error: 'Session is no longer valid. Please sign in again.', code: 'SESSION_REVOKED' },
+                { status: 401 }
+              );
+            }
+          }
+        }
+      }
+
       const response = await handler(request, ...args);
       return await signServerResponse(request, response);
     } catch (err: any) {

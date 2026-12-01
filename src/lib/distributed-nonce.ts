@@ -8,7 +8,7 @@
  */
 
 import prisma from './db';
-import { resetServerNonceCache } from './security';
+import { resetServerNonceCache } from './edge-security';
 
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const nonceCache = new Map<string, number>();
