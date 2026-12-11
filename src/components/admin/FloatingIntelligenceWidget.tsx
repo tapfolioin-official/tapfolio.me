@@ -26,8 +26,9 @@ export default function FloatingIntelligenceWidget() {
     setLoading(true);
 
     try {
-      const apiBase = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
-      const res = await fetch(`${apiBase}/api/admin/intelligence/chat`, {
+      const rawBase = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
+      const apiBase = rawBase && !/^https?:\/\//i.test(rawBase) ? `https://${rawBase}` : rawBase;
+      const reqInit: RequestInit = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -35,7 +36,20 @@ export default function FloatingIntelligenceWidget() {
           message: `[Context page: ${pathname}] ${text}`,
           source: 'WEB_ADMIN',
         }),
-      });
+      };
+      let res: Response;
+      if (apiBase) {
+        try {
+          res = await fetch(`${apiBase}/api/admin/intelligence/chat`, reqInit);
+          if ([502, 503, 504].includes(res.status)) {
+            res = await fetch('/api/admin/intelligence/chat', reqInit);
+          }
+        } catch {
+          res = await fetch('/api/admin/intelligence/chat', reqInit);
+        }
+      } else {
+        res = await fetch('/api/admin/intelligence/chat', reqInit);
+      }
       const data = await res.json();
       setMessages((prev) => [
         ...prev,

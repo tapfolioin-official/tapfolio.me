@@ -43,11 +43,28 @@ interface ChatMessageItem {
   model?: string;
 }
 
-const INTELLIGENCE_API_BASE = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
+const RAW_INTELLIGENCE_API_BASE = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
+const INTELLIGENCE_API_BASE =
+  RAW_INTELLIGENCE_API_BASE && !/^https?:\/\//i.test(RAW_INTELLIGENCE_API_BASE)
+    ? `https://${RAW_INTELLIGENCE_API_BASE}`
+    : RAW_INTELLIGENCE_API_BASE;
 
-function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  const url = path.startsWith('/api/admin/intelligence') ? `${INTELLIGENCE_API_BASE}${path}` : path;
-  return fetch(url, { ...init, credentials: 'include' });
+async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (INTELLIGENCE_API_BASE && path.startsWith('/api/admin/intelligence')) {
+    try {
+      const res = await fetch(`${INTELLIGENCE_API_BASE}${path}`, {
+        ...init,
+        credentials: 'include',
+      });
+      // If Render is cold-starting / temporarily returning 502-504, fall back to same-origin Vercel API
+      if (![502, 503, 504].includes(res.status)) {
+        return res;
+      }
+    } catch {
+      // Network/CORS/cold-start failure on external API: fall back to same-origin Vercel API
+    }
+  }
+  return fetch(path, { ...init, credentials: 'include' });
 }
 
 const DEFAULT_CONFIG: AiProviderConfig = {
@@ -256,11 +273,11 @@ export default function TapfolioIntelligencePage() {
           error: data.error || `Session invalid (HTTP ${res.status}). Please sign in again.`,
         });
       }
-    } catch {
+    } catch (err: unknown) {
       setAdminSession({
         checking: false,
         connected: false,
-        error: 'Unable to reach Tapfolio Admin API.',
+        error: `Unable to reach Tapfolio Admin API${err instanceof Error && err.message ? `: ${err.message}` : '.'}`,
       });
     }
   };
