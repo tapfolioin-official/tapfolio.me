@@ -6,7 +6,7 @@ const cspHeader = `
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com;
   font-src 'self' https://fonts.gstatic.com data:;
   img-src 'self' data: blob: https://res.cloudinary.com https://i.pravatar.cc https://lh3.googleusercontent.com https://*.googleusercontent.com https://api.qrserver.com https://*.google.com https://www.googletagmanager.com https://raw.githack.com;
-  connect-src 'self' https://accounts.google.com/gsi/ https://*.firebaseio.com https://*.googleapis.com https://*.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://api.cloudinary.com https://api.web3forms.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.vercel-insights.com https://vercel.live https://raw.githack.com https://*.githack.com;
+  connect-src 'self' https://api.tapfolio.me http://127.0.0.1:11434 http://localhost:11434 https://accounts.google.com/gsi/ https://*.firebaseio.com https://*.googleapis.com https://*.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://api.cloudinary.com https://api.web3forms.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.vercel-insights.com https://vercel.live https://raw.githack.com https://*.githack.com;
   worker-src 'self' blob:;
   frame-src 'self' https://accounts.google.com/gsi/ https://accounts.google.com/ https://vercel.live;
   frame-ancestors 'self';
@@ -46,25 +46,12 @@ const securityHeaders = [
   },
 ];
 
-const adminCspHeader = cspHeader.replace(
-  "connect-src 'self'",
-  "connect-src 'self' https://api.tapfolio.me http://127.0.0.1:11434 http://localhost:11434"
-);
-
-const adminSecurityHeaders = securityHeaders.map((h) =>
-  h.key === 'Content-Security-Policy' ? { key: h.key, value: adminCspHeader } : h
-);
-
 const nextConfig: NextConfig = {
   async headers() {
     return [
       {
         source: '/(.*)',
         headers: securityHeaders,
-      },
-      {
-        source: '/admin/:path*',
-        headers: adminSecurityHeaders,
       },
     ];
   },
