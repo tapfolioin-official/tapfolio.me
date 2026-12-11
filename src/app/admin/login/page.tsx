@@ -32,8 +32,12 @@ function AdminLoginContent() {
   }, [searchParams]);
 
   const verifyAdminAndRedirect = useCallback(
-    async (user: { isAdmin?: boolean } | undefined) => {
-      if (!user?.isAdmin) {
+    async (data: {
+      admin?: { isAdmin?: boolean };
+      user?: { isAdmin?: boolean };
+    }) => {
+      const isAdmin = Boolean(data?.admin?.isAdmin || data?.user?.isAdmin);
+      if (!isAdmin) {
         await fetch('/api/auth/logout', {
           method: 'POST',
           credentials: 'include',
@@ -70,7 +74,7 @@ function AdminLoginContent() {
         throw new Error(data.error || 'Authentication failed.');
       }
 
-      await verifyAdminAndRedirect(data.user);
+      await verifyAdminAndRedirect(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
       setLoading(false);
@@ -101,7 +105,7 @@ function AdminLoginContent() {
           throw new Error(data.error || 'Google Sign-In failed.');
         }
 
-        await verifyAdminAndRedirect(data.user);
+        await verifyAdminAndRedirect(data);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
         setGoogleLoading(false);

@@ -199,6 +199,11 @@ export const POST = withTransactionSecurity(async (request: Request) => {
         email: user.email,
         username: profile.username,
         profileReady
+      },
+      admin: {
+        isAdmin,
+        role: adminRole || null,
+        permissions: permissions || (isAdmin ? { all: true } : {})
       }
     });
 
