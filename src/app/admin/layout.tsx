@@ -15,6 +15,8 @@ import {
   Menu,
   X,
   ArrowRight,
+  LogOut,
+  LayoutDashboard,
 } from 'lucide-react';
 import {
   NAV_SECTIONS,
@@ -33,7 +35,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userCollapsed, setUserCollapsed] = useState<Record<string, boolean>>({});
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   // Determine the single active leaf item and active parent section
   const activeItem = useMemo(() => getActiveNavItem(pathname), [pathname]);
@@ -43,18 +48,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     setMobileOpen(false);
     setSearchOpen(false);
+    setUserMenuOpen(false);
   }, [pathname]);
 
-  // Close search dropdown on click outside or escape key
+  // Close search and user dropdowns on click outside or escape key
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
         setSearchOpen(false);
       }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSearchOpen(false);
+        setUserMenuOpen(false);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -82,6 +92,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const handleRefresh = () => {
     window.location.reload();
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch (err) {
+      console.error('Admin logout request failed:', err);
+    } finally {
+      try {
+        sessionStorage.clear();
+      } catch {
+        // Ignore storage errors
+      }
+      window.location.assign('/login');
+    }
   };
 
   // Filter navigation items for topbar command palette
@@ -210,6 +240,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               Active Enterprise
             </button>
           </div>
+          <button
+            type="button"
+            className={styles.sidebarLogoutBtn}
+            onClick={handleLogout}
+            disabled={loggingOut}
+          >
+            <LogOut size={15} />
+            <span>{loggingOut ? 'Logging out...' : 'Log Out'}</span>
+          </button>
         </div>
       </aside>
 
@@ -342,10 +381,56 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
 
             {/* Admin User Menu */}
-            <div className={styles.userMenuPill}>
-              <div className={styles.userAvatar}>N</div>
-              <span className={styles.userName}>Nibras</span>
-              <ChevronDown size={14} className="text-slate-400" />
+            <div className={styles.userMenuWrapper} ref={userMenuRef}>
+              <button
+                type="button"
+                className={styles.userMenuPill}
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+              >
+                <div className={styles.userAvatar}>N</div>
+                <span className={styles.userName}>Nibras</span>
+                <ChevronDown size={14} className="text-slate-400" />
+              </button>
+
+              {userMenuOpen && (
+                <div className={styles.userMenuDropdown} role="menu">
+                  <div className={styles.userMenuHeader}>
+                    <div className={styles.userMenuTitle}>Tapfolio Admin</div>
+                    <div className={styles.userMenuSubtitle}>Authenticated Session</div>
+                  </div>
+                  <Link
+                    href="/dashboard"
+                    className={styles.userMenuItem}
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    <LayoutDashboard size={15} />
+                    <span>User Dashboard</span>
+                  </Link>
+                  <Link
+                    href="/admin/security"
+                    className={styles.userMenuItem}
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    <ShieldCheck size={15} />
+                    <span>Security Center</span>
+                  </Link>
+                  <div className={styles.userMenuDivider} />
+                  <button
+                    type="button"
+                    className={styles.userMenuLogout}
+                    role="menuitem"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                  >
+                    <LogOut size={15} />
+                    <span>{loggingOut ? 'Logging out...' : 'Log Out'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
