@@ -46,12 +46,25 @@ const securityHeaders = [
   },
 ];
 
+const adminCspHeader = cspHeader.replace(
+  "connect-src 'self'",
+  "connect-src 'self' http://127.0.0.1:11434 http://localhost:11434"
+);
+
+const adminSecurityHeaders = securityHeaders.map((h) =>
+  h.key === 'Content-Security-Policy' ? { key: h.key, value: adminCspHeader } : h
+);
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        source: '/admin/:path*',
+        headers: adminSecurityHeaders,
       },
     ];
   },

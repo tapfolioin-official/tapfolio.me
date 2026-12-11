@@ -89,18 +89,30 @@ export default function TapfolioIntelligencePage() {
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<any>(null);
 
-  // Admin Connection & Session State
+  // Admin Connection & Backend State
   const [adminSession, setAdminSession] = useState<{
     checking: boolean;
     connected: boolean;
     email?: string;
     role?: string;
+    backendRuntime?: string;
+    dbConnected?: boolean;
+    dbLatencyMs?: number;
     error?: string;
   }>({ checking: true, connected: false });
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  // Browser-to-Local Ollama State (runs directly from user's browser to 127.0.0.1:11434)
+  const [browserOllama, setBrowserOllama] = useState<{
+    state: 'checking' | 'available' | 'cors_blocked' | 'unavailable';
+    version?: string;
+    models: any[];
+    latencyMs?: number;
+    detail?: string;
+  }>({ state: 'checking', models: [] });
 
   // Providers / Ollama / HF state
   const [ollamaStatus, setOllamaStatus] = useState<any>(null);
@@ -133,15 +145,84 @@ export default function TapfolioIntelligencePage() {
         const parsed = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
         setConfig(parsed);
         checkConnectionStatus(parsed);
+        probeBrowserOllama(parsed);
       } else {
         checkConnectionStatus(DEFAULT_CONFIG);
+        probeBrowserOllama(DEFAULT_CONFIG);
       }
     } catch {
       checkConnectionStatus(DEFAULT_CONFIG);
+      probeBrowserOllama(DEFAULT_CONFIG);
     }
     loadConversations();
     loadProviders();
   }, []);
+
+  const probeBrowserOllama = async (activeConfig: AiProviderConfig = config) => {
+    const base = (activeConfig.ollamaEndpoint || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+    setBrowserOllama((prev) => ({ ...prev, state: 'checking' }));
+    const start = Date.now();
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const [tagsRes, verRes] = await Promise.all([
+        fetch(`${base}/api/tags`, { signal: controller.signal }),
+        fetch(`${base}/api/version`, { signal: controller.signal }).catch(() => null),
+      ]);
+      clearTimeout(timer);
+
+      if (tagsRes.status === 403) {
+        setBrowserOllama({
+          state: 'cors_blocked',
+          models: [],
+          latencyMs: Date.now() - start,
+          detail: `Ollama rejected browser Origin (${window.location.origin}). Set OLLAMA_ORIGINS="https://tapfolio.me,https://www.tapfolio.me" and restart Ollama.`,
+        });
+        return;
+      }
+
+      if (!tagsRes.ok) {
+        setBrowserOllama({
+          state: 'unavailable',
+          models: [],
+          latencyMs: Date.now() - start,
+          detail: `Ollama returned HTTP ${tagsRes.status}`,
+        });
+        return;
+      }
+
+      const tagsData = await tagsRes.json();
+      const verData = verRes && verRes.ok ? await verRes.json() : null;
+      const models = Array.isArray(tagsData?.models) ? tagsData.models : [];
+      setBrowserOllama({
+        state: 'available',
+        version: verData?.version || 'detected',
+        models,
+        latencyMs: Date.now() - start,
+      });
+      setOllamaStatus({
+        running: true,
+        version: verData?.version || 'detected',
+        models: models.map((m: any) => ({
+          name: m.name,
+          sizeGb: Number(((m.size || 0) / 1024 ** 3).toFixed(2)),
+        })),
+        latencyMs: Date.now() - start,
+      });
+      if (models.length > 0 && !models.some((m: any) => m.name === activeConfig.defaultModel)) {
+        saveConfig({ ...activeConfig, defaultModel: models[0].name });
+      }
+    } catch {
+      const isRemoteHttps = window.location.protocol === 'https:' && window.location.hostname !== 'localhost';
+      setBrowserOllama({
+        state: isRemoteHttps ? 'cors_blocked' : 'unavailable',
+        models: [],
+        detail: isRemoteHttps
+          ? `Could not connect from ${window.location.origin} to ${base}. Ensure Ollama is running with OLLAMA_ORIGINS="https://tapfolio.me,https://www.tapfolio.me" or use the Desktop App.`
+          : `Ollama not reachable at ${base}. Ensure 'ollama serve' is running locally.`,
+      });
+    }
+  };
 
   const checkConnectionStatus = async (activeConfig: AiProviderConfig = config) => {
     setAdminSession((prev) => ({ ...prev, checking: true, error: undefined }));
@@ -156,6 +237,9 @@ export default function TapfolioIntelligencePage() {
           connected: true,
           email: data.admin?.email,
           role: data.admin?.role,
+          backendRuntime: data.backend?.runtime || 'vercel',
+          dbConnected: Boolean(data.database?.connected),
+          dbLatencyMs: data.database?.latencyMs,
         });
         if (data.ollama) setOllamaStatus(data.ollama);
       } else {
@@ -296,6 +380,217 @@ export default function TapfolioIntelligencePage() {
     setSending(true);
 
     try {
+      // HYBRID ARCHITECTURE:
+      // When primaryProvider is local Ollama and browser can reach user's 127.0.0.1:11434:
+      // 1. Prepare context & RBAC-filtered tool schemas on Vercel (/hybrid/prepare)
+      // 2. Run inference directly in browser against local Ollama
+      // 3. Send proposed tool_calls to Vercel (/hybrid/tool-call) for RBAC, Zod & approval checks
+      // 4. Send tool results back to local Ollama for final synthesis & persist on Vercel (/hybrid/save-message)
+      if (config.primaryProvider === 'ollama' && browserOllama.state === 'available') {
+        const prepRes = await fetch('/api/admin/intelligence/hybrid/prepare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            conversationId: activeConvId,
+            message: text,
+            provider: 'ollama',
+            model: config.defaultModel,
+            source: 'WEB_ADMIN',
+          }),
+        });
+        const prepData = await prepRes.json();
+        if (!prepRes.ok) {
+          setMessages((prev) => [
+            ...prev,
+            { id: `err_${Date.now()}`, role: 'assistant', content: prepData.error || 'Failed to prepare session.' },
+          ]);
+          return;
+        }
+
+        const convId = prepData.conversationId;
+        if (convId && !activeConvId) {
+          setActiveConvId(convId);
+          loadConversations(convSearch);
+        }
+
+        const ollamaBase = (config.ollamaEndpoint || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+        const ollamaMessages: any[] = [
+          { role: 'system', content: prepData.systemPrompt },
+          ...(prepData.history || []),
+          { role: 'user', content: text },
+        ];
+
+        const firstRes = await fetch(`${ollamaBase}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: config.defaultModel,
+            messages: ollamaMessages,
+            tools: config.toolCallingEnabled ? prepData.tools : undefined,
+            stream: false,
+            options: {
+              temperature: config.temperature,
+              num_ctx: config.contextSize,
+              num_predict: config.maxTokens,
+            },
+          }),
+        });
+
+        if (!firstRes.ok) {
+          throw new Error(`Local Ollama error (HTTP ${firstRes.status})`);
+        }
+        const firstData = await firstRes.json();
+        const firstMsg = firstData?.message || {};
+        const toolCalls = Array.isArray(firstMsg.tool_calls) ? firstMsg.tool_calls : [];
+
+        if (toolCalls.length === 0) {
+          const finalContent = firstMsg.content || 'No response generated.';
+          const saveRes = await fetch('/api/admin/intelligence/hybrid/save-message', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              conversationId: convId,
+              content: finalContent,
+              provider: 'ollama',
+              model: config.defaultModel,
+            }),
+          });
+          const saveJson = await saveRes.json().catch(() => ({}));
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: saveJson.messageId || `ast_${Date.now()}`,
+              role: 'assistant',
+              content: finalContent,
+              provider: 'ollama',
+              model: config.defaultModel,
+            },
+          ]);
+          return;
+        }
+
+        let structuredData: any = null;
+        let pendingApproval: any = null;
+        const toolResultMsgs: any[] = [];
+
+        for (const tc of toolCalls.slice(0, 3)) {
+          const tName = tc.function?.name || '';
+          const tArgs =
+            typeof tc.function?.arguments === 'string'
+              ? JSON.parse(tc.function.arguments || '{}')
+              : tc.function?.arguments || {};
+
+          const execRes = await fetch('/api/admin/intelligence/hybrid/tool-call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              conversationId: convId,
+              toolName: tName,
+              arguments: tArgs,
+              source: 'WEB_ADMIN',
+            }),
+          });
+          const execData = await execRes.json();
+
+          if (execData.status === 'PENDING_APPROVAL' && execData.pendingApproval) {
+            pendingApproval = execData.pendingApproval;
+            const approvalText = `Approval required before executing **${tName}** (Level ${pendingApproval.approvalLevel}):\n\n${pendingApproval.previewSummary}\n\nReview and click **Approve & Execute** to proceed.`;
+            await fetch('/api/admin/intelligence/hybrid/save-message', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                conversationId: convId,
+                content: approvalText,
+                provider: 'ollama',
+                model: config.defaultModel,
+                toolCalls: [pendingApproval],
+                approvalStatus: 'PENDING',
+              }),
+            });
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `apr_${Date.now()}`,
+                role: 'assistant',
+                content: approvalText,
+                pendingApproval,
+                provider: 'ollama',
+                model: config.defaultModel,
+              },
+            ]);
+            return;
+          }
+
+          if (execData.structuredData) structuredData = execData.structuredData;
+          toolResultMsgs.push({
+            role: 'tool',
+            content: JSON.stringify(
+              execRes.ok ? { summary: execData.summary, data: execData.data } : { error: execData.error }
+            ),
+          });
+        }
+
+        const secondRes = await fetch(`${ollamaBase}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: config.defaultModel,
+            messages: [
+              ...ollamaMessages,
+              {
+                role: 'assistant',
+                content: firstMsg.content || '',
+                tool_calls: toolCalls.map((tc: any) => ({
+                  ...tc,
+                  function: {
+                    name: tc.function?.name,
+                    arguments:
+                      typeof tc.function?.arguments === 'string'
+                        ? JSON.parse(tc.function.arguments || '{}')
+                        : tc.function?.arguments || {},
+                  },
+                })),
+              },
+              ...toolResultMsgs,
+            ],
+            stream: false,
+            options: {
+              temperature: config.temperature,
+              num_ctx: config.contextSize,
+              num_predict: config.maxTokens,
+            },
+          }),
+        });
+        const secondData = secondRes.ok ? await secondRes.json() : null;
+        const finalContent = secondData?.message?.content || structuredData?.summary || 'Completed.';
+
+        const saveRes = await fetch('/api/admin/intelligence/hybrid/save-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            conversationId: convId,
+            content: finalContent,
+            structuredData,
+            provider: 'ollama',
+            model: config.defaultModel,
+          }),
+        });
+        const saveJson = await saveRes.json().catch(() => ({}));
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: saveJson.messageId || `ast_${Date.now()}`,
+            role: 'assistant',
+            content: finalContent,
+            structuredData,
+            provider: 'ollama',
+            model: config.defaultModel,
+          },
+        ]);
+        return;
+      }
+
+      // Server-side path (cloud provider if explicitly enabled, or verified PostgreSQL read fallback)
       const res = await fetch('/api/admin/intelligence/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -331,10 +626,10 @@ export default function TapfolioIntelligencePage() {
           },
         ]);
       }
-    } catch {
+    } catch (err: any) {
       setMessages((prev) => [
         ...prev,
-        { id: `err_${Date.now()}`, role: 'assistant', content: 'Network error reaching Tapfolio Intelligence.' },
+        { id: `err_${Date.now()}`, role: 'assistant', content: err?.message || 'Network error reaching Tapfolio Intelligence.' },
       ]);
     } finally {
       setSending(false);
@@ -526,14 +821,34 @@ export default function TapfolioIntelligencePage() {
       <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
+            <span className={`w-2 h-2 rounded-full ${adminSession.connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            <span className="text-slate-500">Backend:</span>
+            <span className="font-medium text-slate-900">
+              {adminSession.connected
+                ? `Online (${adminSession.backendRuntime === 'vercel' ? 'Vercel' : 'Local'} · PG ${adminSession.dbConnected ? `${adminSession.dbLatencyMs ?? 0}ms` : 'Err'})`
+                : 'Checking'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full ${
-                ollamaStatus?.running ? 'bg-emerald-500' : 'bg-amber-500'
+                browserOllama.state === 'available'
+                  ? 'bg-emerald-500'
+                  : browserOllama.state === 'cors_blocked'
+                  ? 'bg-amber-500'
+                  : 'bg-slate-400'
               }`}
             />
-            <span className="text-slate-500">AI Runtime:</span>
+            <span className="text-slate-500">Local Ollama (Browser):</span>
             <span className="font-medium text-slate-900">
-              {ollamaStatus?.running ? `Online (${ollamaStatus.version || 'Ollama'})` : 'Offline / Checking'}
+              {browserOllama.state === 'available'
+                ? `Available (${browserOllama.version || 'v'})`
+                : browserOllama.state === 'cors_blocked'
+                ? 'CORS Origin Blocked'
+                : browserOllama.state === 'checking'
+                ? 'Checking...'
+                : 'Not Detected'}
             </span>
           </div>
 
@@ -543,23 +858,14 @@ export default function TapfolioIntelligencePage() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                adminSession.connected ? 'bg-emerald-500' : 'bg-red-500'
-              }`}
-            />
-            <span className="text-slate-500">Admin Connection:</span>
+            <span className={`w-2 h-2 rounded-full ${adminSession.connected ? 'bg-emerald-500' : 'bg-red-500'}`} />
+            <span className="text-slate-500">Admin:</span>
             <span className={`font-medium ${adminSession.connected ? 'text-emerald-700' : 'text-red-600'}`}>
-              {adminSession.checking ? 'Checking...' : adminSession.connected ? 'Connected' : 'Disconnected'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">Administrator:</span>
-            <span className="font-medium text-slate-900">
-              {adminSession.connected && adminSession.email
+              {adminSession.checking
+                ? 'Checking...'
+                : adminSession.connected && adminSession.email
                 ? `${adminSession.email} (${adminSession.role})`
-                : 'Not authenticated'}
+                : 'Disconnected'}
             </span>
           </div>
 
@@ -576,13 +882,28 @@ export default function TapfolioIntelligencePage() {
           type="button"
           onClick={() => {
             checkConnectionStatus();
+            probeBrowserOllama();
             loadProviders();
           }}
           className="inline-flex items-center gap-1 text-[#0052FF] hover:underline font-medium"
         >
-          <RefreshCw size={12} /> Retry Connection
+          <RefreshCw size={12} /> Retry Local Connection
         </button>
       </div>
+
+      {/* Browser-to-Ollama CORS / Availability Guidance */}
+      {config.primaryProvider === 'ollama' && browserOllama.state === 'cors_blocked' && (
+        <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 text-xs text-blue-950 space-y-2">
+          <div className="font-semibold">Enable Browser-to-Local Ollama on {window.location.origin}</div>
+          <p className="text-blue-900">
+            Your browser cannot reach local Ollama because Ollama blocks remote HTTPS origins by default. Run Ollama with{' '}
+            <code>OLLAMA_ORIGINS</code> set, then click <strong>Retry Local Connection</strong> (or use the Tapfolio Intelligence Desktop App):
+          </p>
+          <pre className="p-2.5 rounded-xl bg-slate-900 text-slate-100 overflow-x-auto">
+{`OLLAMA_ORIGINS="https://tapfolio.me,https://www.tapfolio.me" ollama serve`}
+          </pre>
+        </div>
+      )}
 
       {/* Inline Admin Reconnect Banner when session is expired/revoked */}
       {!adminSession.checking && !adminSession.connected && (

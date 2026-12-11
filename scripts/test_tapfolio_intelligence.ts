@@ -11,6 +11,8 @@ import { findRegisteredTool } from '../src/lib/intelligence/tools/handlers';
 import { redactSensitiveText } from '../src/lib/intelligence/agent';
 import { POST as chatPost } from '../src/app/api/admin/intelligence/chat/route';
 import { POST as executePost } from '../src/app/api/admin/intelligence/tools/execute/route';
+import { POST as hybridPreparePost } from '../src/app/api/admin/intelligence/hybrid/prepare/route';
+import { POST as hybridToolCallPost } from '../src/app/api/admin/intelligence/hybrid/tool-call/route';
 import { GET as knowledgeGet } from '../src/app/api/admin/intelligence/knowledge/route';
 import { GET as automationsGet } from '../src/app/api/admin/intelligence/automations/route';
 import { assertLoopbackUrl, assertSafeExternalAiUrl, safeParseToolArguments } from '../src/lib/intelligence/security-guards';
@@ -291,6 +293,43 @@ async function run() {
       nfcStats.data.totalCards === dbCards,
       `get_nfc_statistics matches live PostgreSQL (${dbCards} NFC cards)`
     );
+
+    // 5.4 Hybrid Browser-to-Ollama Server-Side Prepare & Tool-Call Gate
+    const prepReq = new NextRequest('http://localhost:3000/api/admin/intelligence/hybrid/prepare', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'Check overview', provider: 'ollama', model: 'qwen2.5:3b' }),
+    });
+    const prepRes = await hybridPreparePost(prepReq);
+    const prepJson = await prepRes.json();
+    check(
+      prepRes.status === 200 && Boolean(prepJson.conversationId) && Array.isArray(prepJson.tools),
+      'Hybrid /prepare returns conversationId and RBAC-filtered tool schemas'
+    );
+
+    const hybLevel4Req = new NextRequest('http://localhost:3000/api/admin/intelligence/hybrid/tool-call', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ conversationId: prepJson.conversationId, toolName: 'execute_raw_sql', arguments: {} }),
+    });
+    const hybLevel4Res = await hybridToolCallPost(hybLevel4Req);
+    check(hybLevel4Res.status === 403, 'Hybrid /tool-call blocks Level 4 execute_raw_sql with 403');
+
+    const hybReadReq = new NextRequest('http://localhost:3000/api/admin/intelligence/hybrid/tool-call', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ conversationId: prepJson.conversationId, toolName: 'get_platform_overview', arguments: {} }),
+    });
+    const hybReadRes = await hybridToolCallPost(hybReadReq);
+    const hybReadJson = await hybReadRes.json();
+    check(
+      hybReadRes.status === 200 && hybReadJson.status === 'EXECUTED' && hybReadJson.data?.totalUsers === dbUsers,
+      `Hybrid /tool-call executes authorized Level 1 read tool against PostgreSQL (${dbUsers} users)`
+    );
+
+    if (prepJson.conversationId) {
+      await prisma.aiConversation.delete({ where: { id: prepJson.conversationId } }).catch(() => {});
+    }
   }
 
   console.log(`\nALL TAPFOLIO INTELLIGENCE TESTS PASSED: ${passed}/${total} (100%)\n`);
