@@ -132,6 +132,7 @@ export const POST = withTransactionSecurity(async (request: Request) => {
       isAdmin,
       role: adminRole,
       permissions,
+      tokenVersion: user.tokenVersion ?? 0,
     });
 
     const response = NextResponse.json({

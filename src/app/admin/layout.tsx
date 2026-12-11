@@ -25,6 +25,7 @@ import {
   NavItem,
 } from '@/lib/admin-navigation';
 import styles from './admin.module.css';
+import FloatingIntelligenceWidget from '@/components/admin/FloatingIntelligenceWidget';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -352,6 +353,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Content Body */}
         <div className={styles.content}>{children}</div>
       </main>
+      <FloatingIntelligenceWidget />
     </div>
   );
 }

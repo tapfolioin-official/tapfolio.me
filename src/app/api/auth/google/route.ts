@@ -158,7 +158,36 @@ export const POST = withTransactionSecurity(async (request: Request) => {
     const profileReady = latestUser?.profileReady || false;
     console.log(`[AUTH] User session status: email=${email}, profileReady=${profileReady}`);
 
-    const token = await signJWT({ userId: user.id, email: user.email });
+    const isSuperAdminEmail =
+      user.email === 'nibrasulhaqqamini@gmail.com' ||
+      user.email === 'tapfolio.in@gmail.com' ||
+      (process.env.ADMIN_EMAIL && user.email === process.env.ADMIN_EMAIL);
+
+    let isAdmin = Boolean(isSuperAdminEmail);
+    let adminRole: string | undefined = isSuperAdminEmail ? 'SUPER_ADMIN' : undefined;
+    let permissions: Record<string, boolean> | undefined = undefined;
+
+    if (!isAdmin) {
+      try {
+        const adminRecord = await prisma.admin.findUnique({
+          where: { email: user.email.toLowerCase().trim() },
+        });
+        if (adminRecord) {
+          isAdmin = true;
+          adminRole = adminRecord.role;
+          permissions = (adminRecord.permissions as Record<string, boolean>) || undefined;
+        }
+      } catch {}
+    }
+
+    const token = await signJWT({
+      userId: user.id,
+      email: user.email,
+      isAdmin,
+      role: adminRole,
+      permissions,
+      tokenVersion: latestUser?.tokenVersion ?? user.tokenVersion ?? 0,
+    });
 
     const response = NextResponse.json({
       success: true,

@@ -96,6 +96,16 @@ export const NAV_SECTIONS: NavSection[] = [
         sectionLabel: 'Overview',
         description: 'Real-time active visitors, live sessions and device telemetry',
       },
+      {
+        id: 'overview-intelligence',
+        label: 'Tapfolio Intelligence',
+        href: '/admin/intelligence',
+        icon: Cpu,
+        badge: 'AI',
+        sectionId: 'overview',
+        sectionLabel: 'Overview',
+        description: 'AI operations assistant, local/HF models, RAG knowledge & automations',
+      },
     ],
   },
   {

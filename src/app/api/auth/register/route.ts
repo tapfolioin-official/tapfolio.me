@@ -72,7 +72,11 @@ export const POST = withTransactionSecurity(async (request: Request) => {
     const finalUsername = profile ? profile.username : (username || email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, ''));
     console.log(`[AUTH] Successfully registered new user: email=${email}, userId=${user.id}, username=@${finalUsername}`);
 
-    const token = await signJWT({ userId: user.id, email: user.email });
+    const token = await signJWT({
+      userId: user.id,
+      email: user.email,
+      tokenVersion: user.tokenVersion ?? 0,
+    });
 
     const response = NextResponse.json({
       success: true,

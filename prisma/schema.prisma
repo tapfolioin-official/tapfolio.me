@@ -932,6 +932,115 @@ model MonitoringConfiguration {
   @@map("monitoring_configurations")
 }
 
+// ============================================================================
+// TAPFOLIO INTELLIGENCE — AI Administration, Tool Audit, RAG & Automations
+// ============================================================================
+
+model AiConversation {
+  id         String      @id @default(uuid())
+  adminEmail String      @map("admin_email")
+  title      String      @default("New Intelligence Session")
+  provider   String      @default("ollama")
+  model      String      @default("qwen2.5:7b")
+  source     String      @default("WEB_ADMIN") // WEB_ADMIN | DESKTOP_TAURI
+  messages   AiMessage[]
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
+
+  @@index([adminEmail])
+  @@index([updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String         @id @default(uuid())
+  conversationId String         @map("conversation_id")
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String         // user | assistant | tool | system
+  content        String         @db.Text
+  structuredData Json?          @map("structured_data")
+  toolCalls      Json?          @map("tool_calls")
+  approvalStatus String         @default("NONE") @map("approval_status") // NONE | PENDING | APPROVED | REJECTED | EXECUTED
+  provider       String?
+  model          String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@map("ai_messages")
+}
+
+model AiToolAuditLog {
+  id              String   @id @default(uuid())
+  actorEmail      String   @map("actor_email")
+  actorRole       String   @map("actor_role")
+  toolName        String   @map("tool_name")
+  approvalLevel   Int      @map("approval_level") // 1=Read, 2=Reversible, 3=Sensitive, 4=Prohibited
+  inputParams     Json     @map("input_params")
+  previewSummary  String?  @map("preview_summary")
+  approvalStatus  String   @map("approval_status") // AUTO_READ | APPROVED | REJECTED | BLOCKED
+  executionResult Json?    @map("execution_result")
+  success         Boolean  @default(true)
+  errorMessage    String?  @map("error_message")
+  source          String   @default("WEB_ADMIN")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([actorEmail])
+  @@index([toolName])
+  @@index([createdAt])
+  @@map("ai_tool_audit_logs")
+}
+
+model AiKnowledgeDocument {
+  id        String   @id @default(uuid())
+  category  String   // PLATFORM_DOCS | BUSINESS_RULES | ADMIN_PREFERENCE | OPERATIONAL_NOTE
+  title     String
+  content   String   @db.Text
+  tags      Json?
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@map("ai_knowledge_documents")
+}
+
+model AiAutomationRule {
+  id             String            @id @default(uuid())
+  name           String
+  description    String
+  triggerType    String            @default("MANUAL") @map("trigger_type") // CRON | EVENT | MANUAL
+  scheduleExpr   String?           @map("schedule_expr")
+  conditionJson  Json?             @map("condition_json")
+  actionTool     String            @map("action_tool")
+  actionParams   Json?             @map("action_params")
+  requiredModule String            @default("overview") @map("required_module")
+  enabled        Boolean           @default(true)
+  lastRunAt      DateTime?         @map("last_run_at")
+  createdBy      String            @map("created_by")
+  runs           AiAutomationRun[]
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  @@index([enabled])
+  @@map("ai_automation_rules")
+}
+
+model AiAutomationRun {
+  id         String           @id @default(uuid())
+  ruleId     String           @map("rule_id")
+  rule       AiAutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  status     String           // SUCCESS | FAILED | SKIPPED
+  summary    String           @db.Text
+  outputData Json?            @map("output_data")
+  executedBy String           @map("executed_by")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  @@index([ruleId])
+  @@index([createdAt])
+  @@map("ai_automation_runs")
+}
+
 
 
 
