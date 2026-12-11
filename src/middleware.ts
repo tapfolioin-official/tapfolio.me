@@ -235,25 +235,30 @@ export async function middleware(request: NextRequest) {
   }
 
   // 7. Protected Route Redirection & RBAC Authorization
-  const isAuthRoute = pathname.startsWith(ROUTES.LOGIN) || pathname.startsWith(ROUTES.REGISTER);
+  const isAdminLoginRoute = pathname === ROUTES.ADMIN.LOGIN || pathname.startsWith(`${ROUTES.ADMIN.LOGIN}/`);
+  const isAuthRoute = pathname.startsWith(ROUTES.LOGIN) || pathname.startsWith(ROUTES.REGISTER) || isAdminLoginRoute;
   const isProtectedRoute =
     pathname.startsWith(ROUTES.DASHBOARD) ||
     pathname.startsWith(ROUTES.HISTORY) ||
     pathname.startsWith(ROUTES.LEADERBOARD) ||
     pathname.startsWith(ROUTES.ONBOARDING) ||
-    pathname.startsWith('/admin') ||
+    (pathname.startsWith('/admin') && !isAdminLoginRoute) ||
     pathname.startsWith('/invoice-printer') ||
     pathname.startsWith(ROUTES.CONNECTIONS);
 
+  const isAdminTarget = pathname.startsWith('/admin') || pathname.startsWith('/invoice-printer');
+
   if (isProtectedRoute) {
     if (!token) {
-      const loginUrl = new URL(ROUTES.LOGIN, request.url);
+      const loginUrl = new URL(isAdminTarget ? ROUTES.ADMIN.LOGIN : ROUTES.LOGIN, request.url);
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
     }
     const payload = await verifyJWT(token);
     if (!payload) {
-      const response = NextResponse.redirect(new URL(ROUTES.LOGIN, request.url));
+      const loginUrl = new URL(isAdminTarget ? ROUTES.ADMIN.LOGIN : ROUTES.LOGIN, request.url);
+      loginUrl.searchParams.set('redirect', pathname);
+      const response = NextResponse.redirect(loginUrl);
       response.cookies.delete('pertap_jwt');
       return response;
     }
@@ -276,7 +281,17 @@ export async function middleware(request: NextRequest) {
   if (isAuthRoute && token) {
     const payload = await verifyJWT(token);
     if (payload) {
-      return NextResponse.redirect(new URL(ROUTES.DASHBOARD, request.url));
+      if (isAdminLoginRoute) {
+        const isAdminEmail =
+          payload.email === 'nibrasulhaqqamini@gmail.com' ||
+          payload.email === 'tapfolio.in@gmail.com' ||
+          (process.env.ADMIN_EMAIL && payload.email === process.env.ADMIN_EMAIL);
+        if (payload.isAdmin || isAdminEmail) {
+          return NextResponse.redirect(new URL(ROUTES.ADMIN.DASHBOARD, request.url));
+        }
+      } else {
+        return NextResponse.redirect(new URL(ROUTES.DASHBOARD, request.url));
+      }
     }
   }
 

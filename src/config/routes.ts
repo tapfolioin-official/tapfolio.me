@@ -8,6 +8,7 @@ export const ROUTES = {
   LEADERBOARD: "/leaderboard",
   ONBOARDING: "/onboarding",
   ADMIN: {
+    LOGIN: "/admin/login",
     DASHBOARD: "/admin/dashboard",
     LIVE: "/admin/live",
     USERS: "/admin/users",

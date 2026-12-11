@@ -950,7 +950,7 @@ export default function TapfolioIntelligencePage() {
               {loginLoading ? 'Signing in...' : 'Restore Session'}
             </button>
             <Link
-              href="/login"
+              href="/admin/login?redirect=/admin/intelligence"
               className="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-medium text-amber-900 hover:bg-amber-100"
             >
               Full Login Page

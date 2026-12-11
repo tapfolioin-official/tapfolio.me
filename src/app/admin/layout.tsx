@@ -110,9 +110,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       } catch {
         // Ignore storage errors
       }
-      window.location.assign('/login');
+      window.location.assign('/admin/login');
     }
   };
+
+  if (pathname === '/admin/login' || pathname.startsWith('/admin/login/')) {
+    return <>{children}</>;
+  }
 
   // Filter navigation items for topbar command palette
   const searchResults = useMemo(() => {
