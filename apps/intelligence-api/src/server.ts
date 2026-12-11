@@ -107,6 +107,7 @@ export async function buildServer() {
 
   await app.register(helmet, {
     contentSecurityPolicy: false, // API-only JSON service
+    crossOriginResourcePolicy: { policy: 'cross-origin' }, // Allow cross-origin browser requests from www.tapfolio.me (protected by strict CORS allowlist)
     hsts: { maxAge: 63072000, includeSubDomains: true, preload: true },
   });
 
