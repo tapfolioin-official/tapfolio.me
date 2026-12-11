@@ -26,9 +26,11 @@ export default function FloatingIntelligenceWidget() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/admin/intelligence/chat', {
+      const apiBase = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
+      const res = await fetch(`${apiBase}/api/admin/intelligence/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           message: `[Context page: ${pathname}] ${text}`,
           source: 'WEB_ADMIN',

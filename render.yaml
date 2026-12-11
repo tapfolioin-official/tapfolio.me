@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: tapfolio-intelligence-api
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm ci && npx prisma generate && cd apps/intelligence-api && npm ci && npm run build
+    startCommand: cd apps/intelligence-api && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://www.tapfolio.me,https://tapfolio.me
+      - key: COOKIE_DOMAIN
+        value: .tapfolio.me
+      - key: RATE_LIMIT_MAX
+        value: "120"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SERVER_MASTER_TRANSACTION_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false

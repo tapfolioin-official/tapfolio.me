@@ -48,7 +48,7 @@ const securityHeaders = [
 
 const adminCspHeader = cspHeader.replace(
   "connect-src 'self'",
-  "connect-src 'self' http://127.0.0.1:11434 http://localhost:11434"
+  "connect-src 'self' https://api.tapfolio.me http://127.0.0.1:11434 http://localhost:11434"
 );
 
 const adminSecurityHeaders = securityHeaders.map((h) =>

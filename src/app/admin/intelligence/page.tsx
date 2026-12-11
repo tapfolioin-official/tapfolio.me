@@ -43,6 +43,13 @@ interface ChatMessageItem {
   model?: string;
 }
 
+const INTELLIGENCE_API_BASE = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
+
+function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const url = path.startsWith('/api/admin/intelligence') ? `${INTELLIGENCE_API_BASE}${path}` : path;
+  return fetch(url, { ...init, credentials: 'include' });
+}
+
 const DEFAULT_CONFIG: AiProviderConfig = {
   primaryProvider: 'ollama',
   defaultModel: 'qwen2.5:3b',
@@ -227,7 +234,7 @@ export default function TapfolioIntelligencePage() {
   const checkConnectionStatus = async (activeConfig: AiProviderConfig = config) => {
     setAdminSession((prev) => ({ ...prev, checking: true, error: undefined }));
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/admin/intelligence/status?endpoint=${encodeURIComponent(activeConfig.ollamaEndpoint)}`
       );
       const data = await res.json().catch(() => ({}));
@@ -294,7 +301,7 @@ export default function TapfolioIntelligencePage() {
 
   const loadConversations = async (q = '') => {
     try {
-      const res = await fetch(`/api/admin/intelligence/conversations?q=${encodeURIComponent(q)}`);
+      const res = await apiFetch(`/api/admin/intelligence/conversations?q=${encodeURIComponent(q)}`);
       if (res.ok) {
         const data = await res.json();
         setConversations(data.conversations || []);
@@ -305,7 +312,7 @@ export default function TapfolioIntelligencePage() {
   const selectConversation = async (id: string) => {
     setActiveConvId(id);
     try {
-      const res = await fetch(`/api/admin/intelligence/conversations/${id}`);
+      const res = await apiFetch(`/api/admin/intelligence/conversations/${id}`);
       if (res.ok) {
         const data = await res.json();
         const msgs: ChatMessageItem[] = (data.conversation?.messages || []).map((m: any) => ({
@@ -324,7 +331,7 @@ export default function TapfolioIntelligencePage() {
 
   const loadProviders = async () => {
     try {
-      const res = await fetch(`/api/admin/intelligence/providers?endpoint=${encodeURIComponent(config.ollamaEndpoint)}`);
+      const res = await apiFetch(`/api/admin/intelligence/providers?endpoint=${encodeURIComponent(config.ollamaEndpoint)}`);
       if (res.ok) {
         const data = await res.json();
         setOllamaStatus(data.ollama);
@@ -340,8 +347,8 @@ export default function TapfolioIntelligencePage() {
   const loadAutomationsAndAudit = async () => {
     try {
       const [autoRes, auditRes] = await Promise.all([
-        fetch('/api/admin/intelligence/automations'),
-        fetch('/api/admin/intelligence/tools/execute'),
+        apiFetch('/api/admin/intelligence/automations'),
+        apiFetch('/api/admin/intelligence/tools/execute'),
       ]);
       if (autoRes.ok) {
         const a = await autoRes.json();
@@ -356,7 +363,7 @@ export default function TapfolioIntelligencePage() {
 
   const loadKnowledge = async () => {
     try {
-      const res = await fetch('/api/admin/intelligence/knowledge');
+      const res = await apiFetch('/api/admin/intelligence/knowledge');
       if (res.ok) {
         const data = await res.json();
         setKnowledgeDocs(data.documents || []);
@@ -387,7 +394,7 @@ export default function TapfolioIntelligencePage() {
       // 3. Send proposed tool_calls to Vercel (/hybrid/tool-call) for RBAC, Zod & approval checks
       // 4. Send tool results back to local Ollama for final synthesis & persist on Vercel (/hybrid/save-message)
       if (config.primaryProvider === 'ollama' && browserOllama.state === 'available') {
-        const prepRes = await fetch('/api/admin/intelligence/hybrid/prepare', {
+        const prepRes = await apiFetch('/api/admin/intelligence/hybrid/prepare', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -445,7 +452,7 @@ export default function TapfolioIntelligencePage() {
 
         if (toolCalls.length === 0) {
           const finalContent = firstMsg.content || 'No response generated.';
-          const saveRes = await fetch('/api/admin/intelligence/hybrid/save-message', {
+          const saveRes = await apiFetch('/api/admin/intelligence/hybrid/save-message', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -480,7 +487,7 @@ export default function TapfolioIntelligencePage() {
               ? JSON.parse(tc.function.arguments || '{}')
               : tc.function?.arguments || {};
 
-          const execRes = await fetch('/api/admin/intelligence/hybrid/tool-call', {
+          const execRes = await apiFetch('/api/admin/intelligence/hybrid/tool-call', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -495,7 +502,7 @@ export default function TapfolioIntelligencePage() {
           if (execData.status === 'PENDING_APPROVAL' && execData.pendingApproval) {
             pendingApproval = execData.pendingApproval;
             const approvalText = `Approval required before executing **${tName}** (Level ${pendingApproval.approvalLevel}):\n\n${pendingApproval.previewSummary}\n\nReview and click **Approve & Execute** to proceed.`;
-            await fetch('/api/admin/intelligence/hybrid/save-message', {
+            await apiFetch('/api/admin/intelligence/hybrid/save-message', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -564,7 +571,7 @@ export default function TapfolioIntelligencePage() {
         const secondData = secondRes.ok ? await secondRes.json() : null;
         const finalContent = secondData?.message?.content || structuredData?.summary || 'Completed.';
 
-        const saveRes = await fetch('/api/admin/intelligence/hybrid/save-message', {
+        const saveRes = await apiFetch('/api/admin/intelligence/hybrid/save-message', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -591,7 +598,7 @@ export default function TapfolioIntelligencePage() {
       }
 
       // Server-side path (cloud provider if explicitly enabled, or verified PostgreSQL read fallback)
-      const res = await fetch('/api/admin/intelligence/chat', {
+      const res = await apiFetch('/api/admin/intelligence/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -638,7 +645,7 @@ export default function TapfolioIntelligencePage() {
 
   const handleApprovalDecision = async (auditId: string, decision: 'APPROVE' | 'REJECT') => {
     try {
-      const res = await fetch('/api/admin/intelligence/tools/execute', {
+      const res = await apiFetch('/api/admin/intelligence/tools/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ auditId, decision }),
@@ -703,7 +710,7 @@ export default function TapfolioIntelligencePage() {
     setPulling(true);
     setProviderMsg(`Downloading ${pullModelName}...`);
     try {
-      const res = await fetch('/api/admin/intelligence/providers', {
+      const res = await apiFetch('/api/admin/intelligence/providers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'ollama_pull', model: pullModelName.trim(), endpoint: config.ollamaEndpoint }),
@@ -717,7 +724,7 @@ export default function TapfolioIntelligencePage() {
   };
 
   const handleDeleteOllama = async (model: string) => {
-    const res = await fetch('/api/admin/intelligence/providers', {
+    const res = await apiFetch('/api/admin/intelligence/providers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'ollama_delete', model, endpoint: config.ollamaEndpoint }),
@@ -728,7 +735,7 @@ export default function TapfolioIntelligencePage() {
   };
 
   const handleValidateHf = async () => {
-    const res = await fetch('/api/admin/intelligence/providers', {
+    const res = await apiFetch('/api/admin/intelligence/providers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'hf_validate', token: config.hfToken || '' }),
@@ -738,7 +745,7 @@ export default function TapfolioIntelligencePage() {
   };
 
   const handleSearchHf = async () => {
-    const res = await fetch('/api/admin/intelligence/providers', {
+    const res = await apiFetch('/api/admin/intelligence/providers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -754,7 +761,7 @@ export default function TapfolioIntelligencePage() {
   };
 
   const handleInspectHf = async (repoId: string) => {
-    const res = await fetch('/api/admin/intelligence/providers', {
+    const res = await apiFetch('/api/admin/intelligence/providers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -785,7 +792,7 @@ export default function TapfolioIntelligencePage() {
 
         <div className="flex items-center gap-2">
           <a
-            href="/api/admin/intelligence/reports/export?period=monthly"
+            href={`${INTELLIGENCE_API_BASE}/api/admin/intelligence/reports/export?period=monthly`}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:border-[#0052FF] hover:text-[#0052FF] transition"
           >
             <FileSpreadsheet size={14} />
@@ -1574,7 +1581,7 @@ export default function TapfolioIntelligencePage() {
                   type="button"
                   onClick={async () => {
                     if (!newAutoName.trim() || !newAutoDesc.trim()) return;
-                    await fetch('/api/admin/intelligence/automations', {
+                    await apiFetch('/api/admin/intelligence/automations', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -1603,7 +1610,7 @@ export default function TapfolioIntelligencePage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await fetch('/api/admin/intelligence/automations', {
+                        await apiFetch('/api/admin/intelligence/automations', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ action: 'run', ruleId: rule.id }),
@@ -1684,7 +1691,7 @@ export default function TapfolioIntelligencePage() {
               type="button"
               onClick={async () => {
                 if (!kbTitle.trim() || !kbContent.trim()) return;
-                await fetch('/api/admin/intelligence/knowledge', {
+                await apiFetch('/api/admin/intelligence/knowledge', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ category: kbCategory, title: kbTitle, content: kbContent }),

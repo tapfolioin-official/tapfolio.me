@@ -253,24 +253,13 @@ export interface AdminUserContext {
 }
 
 /**
- * Validates whether the incoming request is issued by an authenticated administrator.
- * If requiredModule is specified, verifies that the administrator possesses permissions
- * for that specific functional module.
+ * Transport-agnostic administrator verification from a raw JWT string.
+ * Reused by both Next.js App Router routes and standalone Fastify API.
  */
-export async function verifyAdmin(
-  request: NextRequest,
+export async function verifyAdminFromToken(
+  token: string | undefined,
   requiredModule?: AdminModuleId
 ): Promise<AdminUserContext | null> {
-  let token = request.cookies.get('pertap_jwt')?.value;
-  if (!token) {
-    const authHeader = request.headers.get('authorization');
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.substring(7);
-    } else {
-      token = request.headers.get('x-pertap-token') || undefined;
-    }
-  }
-
   if (!token) return null;
 
   const payload = await verifyJWT(token);
@@ -341,4 +330,26 @@ export async function verifyAdmin(
     console.error('[ADMIN_AUTH] Database lookup error during admin verification:', error);
     return null;
   }
+}
+
+/**
+ * Validates whether the incoming Next.js request is issued by an authenticated administrator.
+ * If requiredModule is specified, verifies that the administrator possesses permissions
+ * for that specific functional module.
+ */
+export async function verifyAdmin(
+  request: NextRequest,
+  requiredModule?: AdminModuleId
+): Promise<AdminUserContext | null> {
+  let token = request.cookies.get('pertap_jwt')?.value;
+  if (!token) {
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    } else {
+      token = request.headers.get('x-pertap-token') || undefined;
+    }
+  }
+
+  return verifyAdminFromToken(token, requiredModule);
 }

@@ -28,8 +28,20 @@ export const POST = withTransactionSecurity(async (request: Request) => {
   const response = NextResponse.json({ success: true, message: 'Logged out successfully.' });
   response.cookies.set('pertap_jwt', '', {
     httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
     expires: new Date(0),
     path: '/',
   });
+  if (process.env.NODE_ENV === 'production') {
+    response.cookies.set('pertap_jwt', '', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      domain: process.env.COOKIE_DOMAIN || '.tapfolio.me',
+      expires: new Date(0),
+      path: '/',
+    });
+  }
   return response;
 });
