@@ -422,7 +422,7 @@ export default function TapfolioIntelligencePage() {
 
         const firstRes = await fetch(`${ollamaBase}/api/chat`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({
             model: config.defaultModel,
             messages: ollamaMessages,
@@ -532,7 +532,7 @@ export default function TapfolioIntelligencePage() {
 
         const secondRes = await fetch(`${ollamaBase}/api/chat`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({
             model: config.defaultModel,
             messages: [
