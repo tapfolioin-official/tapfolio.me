@@ -1,6 +1,6 @@
 import { AdminModuleId } from '@/lib/admin-auth';
 
-export type AiProviderId = 'ollama' | 'huggingface' | 'local-gguf' | 'openai-compatible';
+export type AiProviderId = 'ollama' | 'groq' | 'huggingface' | 'local-gguf' | 'openai-compatible';
 
 export interface AiProviderConfig {
   primaryProvider: AiProviderId;

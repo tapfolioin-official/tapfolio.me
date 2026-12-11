@@ -1248,10 +1248,20 @@ export default function TapfolioIntelligencePage() {
                 <label className="block text-slate-500 mb-1">Primary Provider</label>
                 <select
                   value={config.primaryProvider}
-                  onChange={(e) => saveConfig({ ...config, primaryProvider: e.target.value as AiProviderId })}
+                  onChange={(e) => {
+                    const nextProvider = e.target.value as AiProviderId;
+                    let nextModel = config.defaultModel;
+                    if (nextProvider === 'groq' && (!nextModel || nextModel === 'qwen2.5:3b')) {
+                      nextModel = 'openai/gpt-oss-20b';
+                    } else if (nextProvider === 'ollama' && ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'].includes(nextModel)) {
+                      nextModel = 'qwen2.5:3b';
+                    }
+                    saveConfig({ ...config, primaryProvider: nextProvider, defaultModel: nextModel });
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                 >
                   <option value="ollama">Ollama (Local Free)</option>
+                  <option value="groq">Groq Cloud (GPT-OSS / Qwen)</option>
                   <option value="local-gguf">Local GGUF / MLX Server</option>
                   <option value="huggingface">Hugging Face Inference Providers</option>
                   <option value="openai-compatible">OpenAI-Compatible Endpoint</option>
@@ -1306,6 +1316,34 @@ export default function TapfolioIntelligencePage() {
                 />
               </div>
             </div>
+
+            {config.primaryProvider === 'groq' && (
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-2">
+                <div className="font-medium">Groq Cloud Provider Selected</div>
+                <p>
+                  Uses server-side <code className="bg-blue-100 px-1 rounded">GROQ_API_KEY</code> (never exposed to the browser).
+                  {config.localOnlyMode
+                    ? ' Uncheck "Local-Only Privacy Mode" above to allow Groq Cloud requests.'
+                    : ' Groq Cloud inference is active.'}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => saveConfig({ ...config, defaultModel: m })}
+                      className={`px-2 py-1 rounded-lg border text-[11px] ${
+                        config.defaultModel === m
+                          ? 'bg-[#0052FF] text-white border-[#0052FF]'
+                          : 'bg-white text-blue-800 border-blue-200 hover:bg-blue-100'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {!config.localOnlyMode && (
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">

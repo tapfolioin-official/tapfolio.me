@@ -28,9 +28,9 @@ const ChatRequestSchema = z.object({
   source: z.enum(['WEB_ADMIN', 'DESKTOP_TAURI']).optional().default('WEB_ADMIN'),
   config: z
     .object({
-      primaryProvider: z.enum(['ollama', 'huggingface', 'local-gguf', 'openai-compatible']).optional(),
+      primaryProvider: z.enum(['ollama', 'groq', 'huggingface', 'local-gguf', 'openai-compatible']).optional(),
       defaultModel: z.string().min(1).max(160).optional(),
-      backupProvider: z.enum(['ollama', 'huggingface', 'local-gguf', 'openai-compatible']).nullable().optional(),
+      backupProvider: z.enum(['ollama', 'groq', 'huggingface', 'local-gguf', 'openai-compatible']).nullable().optional(),
       backupModel: z.string().nullable().optional(),
       localOnlyMode: z.boolean().optional(),
       temperature: z.number().min(0).max(1.5).optional(),

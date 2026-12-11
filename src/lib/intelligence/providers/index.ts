@@ -1,6 +1,7 @@
 import { AiChatMessage, AiProviderConfig, AiProviderId, AiToolSchema } from '../types';
 import { chatWithOllama } from './ollama';
 import { chatWithHuggingFaceInference } from './huggingface';
+import { chatWithGroq } from './groq';
 import {
   assertLoopbackUrl,
   assertSafeExternalAiUrl,
@@ -102,6 +103,16 @@ async function runSingleProvider(
       return chatWithOpenAiCompatible({
         baseUrl: assertLoopbackUrl(config.localGgufEndpoint || 'http://127.0.0.1:8080', 'Local GGUF endpoint'),
         model,
+        messages,
+        tools: activeTools,
+        temperature: config.temperature,
+        maxTokens: config.maxTokens,
+      });
+
+    case 'groq':
+      return chatWithGroq({
+        model,
+        apiKey: config.openaiApiKey || process.env.GROQ_API_KEY,
         messages,
         tools: activeTools,
         temperature: config.temperature,

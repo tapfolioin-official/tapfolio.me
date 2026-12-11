@@ -71,6 +71,7 @@ export const GET = withTransactionSecurity(async (request: NextRequest) => {
     cloudInference: {
       available: true,
       localOnlyDefault: true,
+      groqConfigured: Boolean(process.env.GROQ_API_KEY?.trim()),
     },
     ollama: serverOllama,
   });
