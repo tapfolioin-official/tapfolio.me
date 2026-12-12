@@ -102,7 +102,13 @@ export async function GET(request: NextRequest) {
         };
       });
 
-    const allAdmins = [...primaryAdmins, ...workerAdmins];
+    const seenAdminEmails = new Set<string>();
+    const allAdmins = [...primaryAdmins, ...workerAdmins].filter((a) => {
+      const key = a.email.toLowerCase();
+      if (seenAdminEmails.has(key)) return false;
+      seenAdminEmails.add(key);
+      return true;
+    });
 
     // 5. Query candidate registered accounts that are not yet admins
     const existingAdminEmails = allAdmins.map((a) => a.email.toLowerCase());
