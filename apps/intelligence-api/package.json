@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsx --version >/dev/null 2>&1 && tsc --noEmit",
-    "start": "tsx src/server.ts"
+    "build": "tsc --noEmit && esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --packages=external --tsconfig=tsconfig.json --outfile=dist/server.js",
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",
