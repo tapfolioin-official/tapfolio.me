@@ -75,7 +75,10 @@ export default function FloatingIntelligenceWidget() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div
+      className="fixed bottom-6 right-6 z-50"
+      style={{ position: 'fixed', bottom: '24px', right: '24px', top: 'auto', left: 'auto', zIndex: 50 }}
+    >
       {open ? (
         <div className="w-[380px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/80">
