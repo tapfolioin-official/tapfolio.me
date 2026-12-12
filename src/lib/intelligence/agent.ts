@@ -57,6 +57,9 @@ function detectFallbackReadTool(prompt: string): { name: string; args: Record<st
   if (p.includes('health') || p.includes('failing') || p.includes('latency')) {
     return { name: 'get_system_health', args: {} };
   }
+  if (p.includes('blog') || p.includes('article') || p.includes('published')) {
+    return { name: 'get_blog_statistics', args: {} };
+  }
   if (p.includes('revenue') || p.includes('subscription') || p.includes('premium')) {
     return { name: 'get_revenue_statistics', args: {} };
   }

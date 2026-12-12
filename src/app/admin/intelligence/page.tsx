@@ -956,30 +956,28 @@ export default function TapfolioIntelligencePage() {
               <div className="font-semibold">
                 Local Ollama is not connected on {window.location.origin}
               </div>
-              {adminSession.groqConfigured && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    saveConfig({
-                      ...config,
-                      primaryProvider: 'groq',
-                      defaultModel:
-                        !config.defaultModel || config.defaultModel === 'qwen2.5:3b'
-                          ? 'openai/gpt-oss-20b'
-                          : config.defaultModel,
-                      localOnlyMode: false,
-                    })
-                  }
-                  className="px-3 py-1.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-semibold shadow-sm transition cursor-pointer"
-                >
-                  Use Groq Cloud (Ready Now)
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  saveConfig({
+                    ...config,
+                    primaryProvider: 'groq',
+                    defaultModel:
+                      !config.defaultModel || config.defaultModel === 'qwen2.5:3b'
+                        ? 'openai/gpt-oss-20b'
+                        : config.defaultModel,
+                    localOnlyMode: false,
+                  })
+                }
+                className="px-3 py-1.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-semibold shadow-sm transition cursor-pointer"
+              >
+                {adminSession.groqConfigured ? 'Use Groq Cloud (Ready Now)' : 'Switch to Groq Cloud'}
+              </button>
             </div>
             <p className="text-blue-900">
               {adminSession.groqConfigured
                 ? 'Click "Use Groq Cloud (Ready Now)" above to run AI immediately on Tapfolio servers, or start Local Ollama with OLLAMA_ORIGINS and click Retry Local Connection:'
-                : 'Your browser cannot reach local Ollama because Ollama blocks remote HTTPS origins by default. Run Ollama with OLLAMA_ORIGINS set, then click Retry Local Connection:'}
+                : 'To answer any custom question without Local Ollama, click "Switch to Groq Cloud" and make sure GROQ_API_KEY is added in Vercel & Render Environment Variables — or start Local Ollama with OLLAMA_ORIGINS:'}
             </p>
             <pre className="p-2.5 rounded-xl bg-slate-900 text-slate-100 overflow-x-auto">
 {`OLLAMA_ORIGINS="https://tapfolio.me,https://www.tapfolio.me" ollama serve`}
