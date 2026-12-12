@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { saveArticle, deleteArticle } from '@/lib/blog-service';
+import { recordAuditLog } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,6 +64,15 @@ export async function PUT(
     const body = await request.json();
     const post = await saveArticle({ ...body, id }, 'Tapfolio Admin');
 
+    void recordAuditLog({
+      action: 'BLOG_UPDATE_ARTICLE',
+      module: 'content',
+      targetType: 'BlogPost',
+      targetId: post.id,
+      after: { title: post.title, slug: post.slug, status: post.status },
+      request,
+    });
+
     return NextResponse.json({
       success: true,
       post,
@@ -93,6 +103,15 @@ export async function DELETE(
     if (!deleted) {
       return NextResponse.json({ success: false, error: 'Article not found' }, { status: 404 });
     }
+
+    void recordAuditLog({
+      action: 'BLOG_DELETE_ARTICLE',
+      module: 'content',
+      targetType: 'BlogPost',
+      targetId: id,
+      after: { title: deleted.title, slug: deleted.slug },
+      request,
+    });
 
     return NextResponse.json({
       success: true,

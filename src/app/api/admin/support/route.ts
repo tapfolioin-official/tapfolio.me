@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
 
 async function verifyAdmin(request: NextRequest) {
   const token = request.cookies.get('pertap_jwt')?.value;
@@ -69,6 +70,16 @@ export async function POST(request: NextRequest) {
     const ticket = await prisma.supportTicket.update({
       where: { id: parseInt(ticketId) },
       data: { status },
+    });
+
+    void recordAuditLog({
+      action: 'UPDATE_TICKET_STATUS',
+      module: 'support',
+      actorEmail: admin.email,
+      targetType: 'SupportTicket',
+      targetId: ticket.id,
+      after: { status },
+      request,
     });
 
     return NextResponse.json({ success: true, ticket });

@@ -6,6 +6,7 @@ import { ensureUserSetup } from '@/lib/user-setup';
 import { rateLimit } from '@/lib/rate-limit';
 import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
 import { recordUebaEvent } from '@/lib/ueba/ueba-service';
+import { recordAuditLog } from '@/lib/audit';
 
 export const POST = withTransactionSecurity(async (request: Request) => {
   try {
@@ -64,6 +65,16 @@ export const POST = withTransactionSecurity(async (request: Request) => {
           })
           .catch(() => {});
       }
+
+      void recordAuditLog({
+        action: 'LOGIN_FAILED',
+        module: 'auth',
+        actorEmail: email,
+        targetType: 'User',
+        targetId: user?.id,
+        after: { reason: 'Invalid credentials' },
+        request,
+      });
 
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
@@ -125,6 +136,16 @@ export const POST = withTransactionSecurity(async (request: Request) => {
         console.error('[AUTH] Admin status check error on login:', err);
       }
     }
+
+    void recordAuditLog({
+      action: isAdmin ? 'ADMIN_LOGIN_SUCCESS' : 'USER_LOGIN_SUCCESS',
+      module: 'auth',
+      actorEmail: user.email,
+      targetType: 'User',
+      targetId: user.id,
+      after: { isAdmin, role: adminRole || 'USER' },
+      request,
+    });
 
     const token = await signJWT({
       userId: user.id,

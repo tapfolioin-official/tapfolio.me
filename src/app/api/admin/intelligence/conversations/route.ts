@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/db';
 import { verifyAdmin } from '@/lib/admin-auth';
 import { withTransactionSecurity } from '@/lib/security';
+import { recordAuditLog } from '@/lib/audit';
 
 export const GET = withTransactionSecurity(async (request: NextRequest) => {
   const admin = await verifyAdmin(request, 'overview');
@@ -59,6 +60,16 @@ export const DELETE = withTransactionSecurity(async (request: NextRequest) => {
   if (clearAll) {
     const where: any = admin.isSuperAdmin ? {} : { adminEmail: admin.email };
     const result = await prisma.aiConversation.deleteMany({ where });
+    void recordAuditLog({
+      action: 'AI_CLEAR_ALL_SESSIONS',
+      module: 'intelligence',
+      adminId: admin.id,
+      actorEmail: admin.email,
+      targetType: 'AiConversation',
+      targetId: 'ALL',
+      after: { deletedCount: result.count },
+      request,
+    });
     return NextResponse.json({ success: true, deletedCount: result.count });
   }
 
@@ -74,5 +85,14 @@ export const DELETE = withTransactionSecurity(async (request: NextRequest) => {
   }
 
   await prisma.aiConversation.delete({ where: { id: parsed.data.id } });
+  void recordAuditLog({
+    action: 'AI_DELETE_SESSION',
+    module: 'intelligence',
+    adminId: admin.id,
+    actorEmail: admin.email,
+    targetType: 'AiConversation',
+    targetId: parsed.data.id,
+    request,
+  });
   return NextResponse.json({ success: true });
 });

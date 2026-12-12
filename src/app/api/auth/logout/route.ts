@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { withTransactionSecurity } from '@/lib/security';
 import { verifyJWT } from '@/lib/auth';
 import { revokeToken } from '@/lib/session-revocation';
+import { recordAuditLog } from '@/lib/audit';
 
 export const POST = withTransactionSecurity(async (request: Request) => {
   let token: string | undefined;
@@ -23,6 +24,14 @@ export const POST = withTransactionSecurity(async (request: Request) => {
   if (token) {
     const payload = await verifyJWT(token, { checkDatabase: false });
     await revokeToken(token, payload?.userId, 'LOGOUT');
+    void recordAuditLog({
+      action: 'LOGOUT',
+      module: 'auth',
+      actorEmail: payload?.email,
+      targetType: 'Session',
+      targetId: payload?.userId,
+      request,
+    });
   }
 
   const response = NextResponse.json({ success: true, message: 'Logged out successfully.' });

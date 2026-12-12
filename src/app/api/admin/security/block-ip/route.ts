@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/admin-auth';
 import { getBlockedIps, blockIp, unblockIp } from '@/lib/security-monitor';
+import { recordAuditLog } from '@/lib/audit';
 
 // GET /api/admin/security/block-ip - List all blocked IPs
 export async function GET(request: NextRequest) {
@@ -40,6 +41,17 @@ export async function POST(request: NextRequest) {
       duration
     );
 
+    void recordAuditLog({
+      action: 'BLOCK_IP',
+      module: 'security',
+      adminId: admin.id,
+      actorEmail: admin.email,
+      targetType: 'BlockedIp',
+      targetId: normalizedIp,
+      after: { reason: reason || 'Manual administrative quarantine', durationHours: duration },
+      request,
+    });
+
     return NextResponse.json({
       success: true,
       message: `IP ${normalizedIp} has been blocked for ${duration === 0 ? 'indefinite duration' : `${duration} hours`}.`,
@@ -64,6 +76,16 @@ export async function DELETE(request: NextRequest) {
     }
 
     const unblocked = unblockIp(ip.trim());
+    void recordAuditLog({
+      action: 'UNBLOCK_IP',
+      module: 'security',
+      adminId: admin.id,
+      actorEmail: admin.email,
+      targetType: 'BlockedIp',
+      targetId: ip.trim(),
+      after: { unblocked },
+      request,
+    });
     return NextResponse.json({
       success: true,
       message: unblocked ? `IP ${ip.trim()} has been unblocked.` : `IP ${ip.trim()} was not found in the active blocklist.`,

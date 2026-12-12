@@ -3,6 +3,7 @@ import prisma from '@/lib/db';
 import { saveArticle, deleteArticle, syncScheduledPosts, PostInput } from '@/lib/blog-service';
 import { BlogPostStatus } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
+import { recordAuditLog } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,6 +105,15 @@ export async function POST(request: NextRequest) {
 
     const post = await saveArticle(body, 'Tapfolio Admin');
 
+    void recordAuditLog({
+      action: post.status === BlogPostStatus.PUBLISHED ? 'BLOG_PUBLISH_ARTICLE' : 'BLOG_SAVE_ARTICLE',
+      module: 'content',
+      targetType: 'BlogPost',
+      targetId: post.id,
+      after: { title: post.title, slug: post.slug, status: post.status },
+      request,
+    });
+
     // On-demand revalidation of public blog routes
     try {
       revalidatePath('/blog');
@@ -143,6 +153,15 @@ export async function DELETE(request: NextRequest) {
     if (!post) {
       return NextResponse.json({ success: false, error: 'Article not found' }, { status: 404 });
     }
+
+    void recordAuditLog({
+      action: 'BLOG_DELETE_ARTICLE',
+      module: 'content',
+      targetType: 'BlogPost',
+      targetId: id,
+      after: { title: post.title, slug: post.slug },
+      request,
+    });
 
     return NextResponse.json({
       success: true,

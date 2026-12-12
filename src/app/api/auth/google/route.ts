@@ -4,6 +4,7 @@ import { signJWT } from '@/lib/auth';
 import { ensureUserSetup } from '@/lib/user-setup';
 import { rateLimit } from '@/lib/rate-limit';
 import { deriveSessionKey, withTransactionSecurity } from '@/lib/security';
+import { recordAuditLog } from '@/lib/audit';
 import * as jose from 'jose';
 
 // Cache helper to convert Google profile picture to base64 Data URL
@@ -179,6 +180,16 @@ export const POST = withTransactionSecurity(async (request: Request) => {
         }
       } catch {}
     }
+
+    void recordAuditLog({
+      action: isAdmin ? 'ADMIN_GOOGLE_LOGIN' : 'USER_GOOGLE_LOGIN',
+      module: 'auth',
+      actorEmail: user.email,
+      targetType: 'User',
+      targetId: user.id,
+      after: { isAdmin, role: adminRole || 'USER' },
+      request,
+    });
 
     const token = await signJWT({
       userId: user.id,
