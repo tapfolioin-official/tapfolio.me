@@ -597,7 +597,13 @@ ${ragContext}`;
   app.delete('/api/admin/intelligence/conversations', async (request, reply) => {
     const admin = await requireAdmin(request, reply, 'overview');
     if (!admin) return;
-    const parsed = z.object({ id: z.string().uuid() }).safeParse(request.query);
+    const query = request.query as Record<string, string | undefined>;
+    if (query.all === 'true') {
+      const where: any = admin.isSuperAdmin ? {} : { adminEmail: admin.email };
+      const result = await prisma.aiConversation.deleteMany({ where });
+      return reply.send({ success: true, deletedCount: result.count });
+    }
+    const parsed = z.object({ id: z.string().uuid() }).safeParse(query);
     if (!parsed.success) return reply.code(400).send({ error: 'Valid conversation id is required.' });
     const existing = await prisma.aiConversation.findUnique({ where: { id: parsed.data.id } });
     if (!existing || (existing.adminEmail !== admin.email && !admin.isSuperAdmin)) {

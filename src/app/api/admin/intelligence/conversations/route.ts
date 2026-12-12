@@ -55,6 +55,13 @@ export const DELETE = withTransactionSecurity(async (request: NextRequest) => {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
+  const clearAll = request.nextUrl.searchParams.get('all') === 'true';
+  if (clearAll) {
+    const where: any = admin.isSuperAdmin ? {} : { adminEmail: admin.email };
+    const result = await prisma.aiConversation.deleteMany({ where });
+    return NextResponse.json({ success: true, deletedCount: result.count });
+  }
+
   const schema = z.object({ id: z.string().uuid() });
   const parsed = schema.safeParse({ id: request.nextUrl.searchParams.get('id') });
   if (!parsed.success) {

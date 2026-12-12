@@ -348,6 +348,37 @@ export default function TapfolioIntelligencePage() {
     } catch {}
   };
 
+  const deleteConversation = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const res = await apiFetch(`/api/admin/intelligence/conversations?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setConversations((prev) => prev.filter((c) => c.id !== id));
+        if (activeConvId === id) {
+          setActiveConvId(null);
+          setMessages([]);
+        }
+      }
+    } catch {}
+  };
+
+  const clearAllConversations = async () => {
+    if (conversations.length === 0) return;
+    if (!window.confirm('Delete all saved AI chat sessions? This cannot be undone.')) return;
+    try {
+      const res = await apiFetch('/api/admin/intelligence/conversations?all=true', {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setConversations([]);
+        setActiveConvId(null);
+        setMessages([]);
+      }
+    } catch {}
+  };
+
   const loadProviders = async () => {
     try {
       const res = await apiFetch(`/api/admin/intelligence/providers?endpoint=${encodeURIComponent(config.ollamaEndpoint)}`);
@@ -1036,24 +1067,47 @@ export default function TapfolioIntelligencePage() {
 
             <div className="flex-1 overflow-y-auto space-y-1 max-h-[540px]">
               {conversations.map((c) => (
-                <button
+                <div
                   key={c.id}
-                  type="button"
-                  onClick={() => selectConversation(c.id)}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition ${
+                  className={`group flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs transition ${
                     activeConvId === c.id ? 'bg-blue-50 text-[#0052FF] font-medium' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="truncate">{c.title}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">
-                    {c.provider} · {c._count?.messages ?? 0} msgs
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => selectConversation(c.id)}
+                    className="flex-1 min-w-0 text-left cursor-pointer"
+                  >
+                    <div className="truncate">{c.title}</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      {c.provider} · {c._count?.messages ?? 0} msgs
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => deleteConversation(c.id, e)}
+                    title="Delete chat session"
+                    aria-label="Delete chat session"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 opacity-70 group-hover:opacity-100 transition cursor-pointer shrink-0"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               ))}
               {conversations.length === 0 && (
                 <p className="text-xs text-slate-400 text-center py-6">No saved sessions yet.</p>
               )}
             </div>
+            {conversations.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllConversations}
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-red-200 bg-red-50/70 text-red-600 text-[11px] font-medium hover:bg-red-100 transition cursor-pointer"
+              >
+                <Trash2 size={12} />
+                Clear All Sessions
+              </button>
+            )}
           </div>
 
           {/* Main Chat Panel */}
