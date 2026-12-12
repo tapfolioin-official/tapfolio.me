@@ -3,67 +3,71 @@ import prisma from '@/lib/db';
 import { verifyJWT } from '@/lib/auth';
 import { AdminRole } from '@prisma/client';
 
-export const PRIMARY_SUPER_ADMIN_EMAILS: string[] = [
-  'nibrasulhaqqamini@gmail.com',
-  'tapfolio.in@gmail.com',
-  ...(process.env.ADMIN_EMAIL ? [process.env.ADMIN_EMAIL] : []),
-];
+export const PRIMARY_SUPER_ADMIN_EMAILS: string[] = Array.from(
+  new Set(
+    [
+      'nibrasulhaqqamini@gmail.com',
+      'tapfolio.in@gmail.com',
+      ...(process.env.ADMIN_EMAIL ? [process.env.ADMIN_EMAIL.trim().toLowerCase()] : []),
+    ].map((e) => e.trim().toLowerCase())
+  )
+);
 
 export const ADMIN_MODULES = [
   {
     id: 'overview',
-    label: 'Dashboard & Live Analytics',
-    desc: 'System overview, executive metrics, and real-time active sessions',
+    label: 'Overview & Tapfolio Intelligence AI',
+    desc: 'Dashboard, Live Activity, and Tapfolio Intelligence AI Operations Assistant',
   },
   {
     id: 'platform',
-    label: 'Platform & User Accounts',
-    desc: 'Manage user profiles, accounts, moderation queue, and NFC cards',
+    label: 'Platform, NFC & Mobile App',
+    desc: 'User Management, Portfolios, NFC Management, Mobile App Releases, and Website Management',
   },
   {
     id: 'content',
     label: 'Content CMS & Blog Engine',
-    desc: 'Full article publishing engine, media library, authors, and categories',
+    desc: 'Blog Dashboard, Articles, Scheduled Posts, Media Library, Authors, Categories, and Tags',
   },
   {
     id: 'crm',
     label: 'CRM, Leads & Pipelines',
-    desc: 'Customer relationships, leads, sales pipelines, deals, and follow-ups',
+    desc: 'CRM Dashboard, Leads, Contacts, Companies, Pipelines, Deals, Tasks, and Campaigns',
   },
   {
     id: 'seo',
     label: 'SEO, Keywords & Redirects',
-    desc: 'Meta tags, search engine indexing, sitemaps, and URL redirections',
+    desc: 'Meta tags, sitemaps, search engine indexing, and URL redirections',
   },
   {
     id: 'analytics',
-    label: 'Analytics & Device Telemetry',
-    desc: 'Traffic telemetry, device retention, and regional breakdown',
+    label: 'Analytics & Conversion Telemetry',
+    desc: 'Traffic telemetry, conversion funnels, device retention, and regional breakdown',
   },
   {
     id: 'revenue',
-    label: 'Revenue, Invoices & Orders',
-    desc: 'Financial transactions, subscriptions, orders, and pricing plans',
+    label: 'Revenue, Subscriptions & Orders',
+    desc: 'Subscriptions, invoices, financial transactions, orders, and pricing plans',
   },
   {
     id: 'support',
-    label: 'Support Desk & Tickets',
-    desc: 'Customer support tickets, user complaints, and dispute resolution',
+    label: 'Support Desk & Reviews',
+    desc: 'Support Tickets, user reviews & complaints, and dispute resolution',
   },
   {
     id: 'communication',
-    label: 'Broadcast & Communication',
-    desc: 'System announcements, push notifications, and broadcast alerts',
+    label: 'Broadcast, Notifications & Email',
+    desc: 'Notifications, Broadcast Centre, and Email Campaigns',
   },
   {
     id: 'security',
-    label: 'Security & Threat Center',
-    desc: 'Firewall IP containment, attack logs, and audit trail inspection',
+    label: 'Security & UEBA Monitoring',
+    desc: 'UEBA Threat Monitoring, IP quarantine, session revocation, and audit trail inspection',
   },
   {
     id: 'system',
-    label: 'System Settings & Roles',
-    desc: 'Role-Based Access Control (RBAC), worker privileges, and system config',
+    label: 'System Settings, API & Roles',
+    desc: 'Activity Logs, API Integrations, Admin Roles & Permissions, and system configuration',
   },
 ] as const;
 
@@ -232,6 +236,26 @@ export const ROLE_PRESETS: RolePreset[] = [
       support: false,
       communication: false,
       security: false,
+      system: false,
+    },
+  },
+  {
+    key: 'SECURITY_ANALYST',
+    role: AdminRole.ADMIN,
+    title: 'Security & UEBA Analyst',
+    description: 'Monitor UEBA behavioral threats, investigate incidents, and manage IP/session containment',
+    isAllFeatures: false,
+    permissions: {
+      overview: true,
+      platform: true,
+      content: false,
+      crm: false,
+      seo: false,
+      analytics: true,
+      revenue: false,
+      support: false,
+      communication: false,
+      security: true,
       system: false,
     },
   },
