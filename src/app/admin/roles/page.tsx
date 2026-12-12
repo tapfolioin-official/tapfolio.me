@@ -511,7 +511,7 @@ export default function AdminRolesPage() {
                   </td>
                 </tr>
               ) : (
-                filteredAdmins.map((admin) => {
+                filteredAdmins.map((admin, idx) => {
                   const isSuper = admin.isSuperAdmin || admin.role === 'SUPER_ADMIN';
                   const activeModulesList = Object.entries(admin.permissions || {})
                     .filter(([k, v]) => v && k !== 'all')
@@ -519,7 +519,7 @@ export default function AdminRolesPage() {
 
                   return (
                     <tr
-                      key={admin.email}
+                      key={`${admin.email}-${idx}`}
                       style={{
                         borderBottom: '1px solid #f1f5f9',
                         transition: 'background 0.15s ease',
