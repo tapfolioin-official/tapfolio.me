@@ -51,7 +51,7 @@ function detectFallbackReadTool(prompt: string): { name: string; args: Record<st
   if (p.includes('incomplete')) {
     return { name: 'search_users', args: { incompleteOnly: true, limit: 15 } };
   }
-  const userLookupMatch = p.match(/(?:get|find|search|lookup|show)\s+user(?:\s+(?:with\s+)?(?:user\s*name|username|email|named))?\s+([a-z0-9._@-]+)/i);
+  const userLookupMatch = p.match(/(?:get|find|search|lookup|show|list)\s+users?(?:\s+(?:with\s+)?(?:user\s*name|username|email|named))?\s+([a-z0-9._@-]+)/i);
   if (userLookupMatch && userLookupMatch[1]) {
     return { name: 'search_users', args: { query: userLookupMatch[1], limit: 10 } };
   }
