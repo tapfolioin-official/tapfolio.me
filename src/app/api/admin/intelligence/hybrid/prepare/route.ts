@@ -6,6 +6,7 @@ import { withTransactionSecurity } from '@/lib/security';
 import { toOpenAiToolSchemas } from '@/lib/intelligence/tools/registry';
 import { TAPFOLIO_TOOLS } from '@/lib/intelligence/tools/handlers';
 import { ensureSeededKnowledge, searchKnowledgeBase } from '@/lib/intelligence/rag/knowledge-base';
+import { recordAuditLog } from '@/lib/audit';
 
 const PrepareSchema = z.object({
   conversationId: z.string().uuid().optional().nullable(),
@@ -83,6 +84,22 @@ ${ragContext}`;
   const history = previousMessages
     .filter((m) => m.role === 'user' || m.role === 'assistant')
     .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+
+  void recordAuditLog({
+    action: 'AI_CHAT_QUERY',
+    module: 'intelligence',
+    adminId: admin.id,
+    actorEmail: admin.email,
+    targetType: 'AiConversation',
+    targetId: convId,
+    after: {
+      prompt: message.slice(0, 200),
+      provider,
+      model,
+      source,
+    },
+    request,
+  });
 
   return NextResponse.json({
     conversationId: convId,

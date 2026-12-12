@@ -6,6 +6,7 @@ import { withTransactionSecurity } from '@/lib/security';
 import { hasModulePermission, isProhibitedTool } from '@/lib/intelligence/tools/registry';
 import { findRegisteredTool } from '@/lib/intelligence/tools/handlers';
 import { redactSensitiveText } from '@/lib/intelligence/agent';
+import { recordAuditLog } from '@/lib/audit';
 
 const HybridToolCallSchema = z.object({
   conversationId: z.string().uuid().optional().nullable(),
@@ -123,6 +124,17 @@ export const POST = withTransactionSecurity(async (request: NextRequest) => {
       errorMessage: out.error,
       source,
     },
+  });
+
+  void recordAuditLog({
+    action: `AI_TOOL_${tool.name.toUpperCase()}`,
+    module: 'intelligence',
+    adminId: admin.id,
+    actorEmail: admin.email,
+    targetType: 'AiTool',
+    targetId: tool.name,
+    after: { summary: out.summary.slice(0, 200), source },
+    request,
   });
 
   return NextResponse.json({

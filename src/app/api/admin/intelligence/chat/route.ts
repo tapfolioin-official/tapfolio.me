@@ -6,6 +6,7 @@ import { withTransactionSecurity } from '@/lib/security';
 import { DEFAULT_AI_PROVIDER_CONFIG, AiProviderConfig } from '@/lib/intelligence/types';
 import { runIntelligenceTurn } from '@/lib/intelligence/agent';
 import { assertLoopbackUrl } from '@/lib/intelligence/security-guards';
+import { recordAuditLog } from '@/lib/audit';
 
 const chatRateLimits = new Map<string, { count: number; resetAt: number }>();
 const CHAT_LIMIT_PER_MIN = 20;
@@ -155,6 +156,23 @@ export const POST = withTransactionSecurity(async (request: NextRequest) => {
     await prisma.aiConversation.update({
       where: { id: convId },
       data: { updatedAt: new Date(), provider: result.providerUsed, model: result.modelUsed },
+    });
+
+    void recordAuditLog({
+      action: 'AI_CHAT_QUERY',
+      module: 'intelligence',
+      adminId: admin.id,
+      actorEmail: admin.email,
+      targetType: 'AiConversation',
+      targetId: convId,
+      after: {
+        prompt: message.slice(0, 200),
+        provider: result.providerUsed,
+        model: result.modelUsed,
+        toolsExecuted: result.toolsExecuted,
+        source,
+      },
+      request,
     });
 
     return NextResponse.json({

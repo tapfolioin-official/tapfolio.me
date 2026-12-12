@@ -523,6 +523,8 @@ export default function ActivityLogsPage() {
                 }}
               >
                 <option value="">All System Modules</option>
+                <option value="auth">Authentication & Sessions (auth)</option>
+                <option value="intelligence">Tapfolio Intelligence AI (intelligence)</option>
                 <option value="system">System & Roles (system)</option>
                 <option value="SUPPORT">Support Desk (SUPPORT)</option>
                 <option value="USER_MANAGEMENT">User Accounts (USER_MANAGEMENT)</option>
@@ -753,32 +755,40 @@ export default function ActivityLogsPage() {
 
                       {/* Actor */}
                       <td style={{ padding: '0.95rem 1.25rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <div
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: '50%',
-                              background: '#e2e8f0',
-                              color: '#334155',
-                              fontSize: '0.75rem',
-                              fontWeight: 800,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            {log.admin?.email ? log.admin.email.charAt(0).toUpperCase() : 'S'}
-                          </div>
-                          <div>
-                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', display: 'block' }}>
-                              {log.admin?.email ? log.admin.email.split('@')[0] : 'System Automation'}
-                            </span>
-                            <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                              {log.admin?.email || 'System'}
-                            </span>
-                          </div>
-                        </div>
+                        {(() => {
+                          const actorEmail =
+                            log.admin?.email ||
+                            (typeof log.after?.actor === 'string' ? log.after.actor : null) ||
+                            (typeof log.after?.actorEmail === 'string' ? log.after.actorEmail : null);
+                          return (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <div
+                                style={{
+                                  width: 26,
+                                  height: 26,
+                                  borderRadius: '50%',
+                                  background: actorEmail ? '#eff6ff' : '#e2e8f0',
+                                  color: actorEmail ? '#2563eb' : '#334155',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 800,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                {actorEmail ? actorEmail.charAt(0).toUpperCase() : 'S'}
+                              </div>
+                              <div>
+                                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', display: 'block' }}>
+                                  {actorEmail ? actorEmail.split('@')[0] : 'System Automation'}
+                                </span>
+                                <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                  {actorEmail || 'System'}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Network & IP */}
@@ -1027,7 +1037,10 @@ export default function ActivityLogsPage() {
                     Actor Identity
                   </span>
                   <p style={{ margin: '0.2rem 0 0', fontWeight: 800, fontSize: '0.85rem', color: '#0f172a' }}>
-                    {inspectingLog.admin?.email || 'System Automated'}
+                    {inspectingLog.admin?.email ||
+                      (typeof inspectingLog.after?.actor === 'string' ? inspectingLog.after.actor : null) ||
+                      (typeof inspectingLog.after?.actorEmail === 'string' ? inspectingLog.after.actorEmail : null) ||
+                      'System Automated'}
                   </p>
                 </div>
 

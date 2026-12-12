@@ -74,7 +74,8 @@ export async function GET(request: NextRequest) {
 
       const csvHeader = 'ID,Timestamp,Module,Action,Target Type,Target ID,Actor,IP Address,Device\n';
       const csvRows = exportLogs.map((log) => {
-        const actor = log.admin?.email || 'System';
+        const afterObj = (log.after && typeof log.after === 'object' ? log.after : null) as Record<string, any> | null;
+        const actor = log.admin?.email || afterObj?.actor || afterObj?.actorEmail || 'System';
         const clean = (val: string | null | undefined) => `"${(val || '').replace(/"/g, '""')}"`;
         return [
           log.id,
