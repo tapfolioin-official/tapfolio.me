@@ -85,7 +85,7 @@ export default function BlogDashboardPage() {
   };
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} style={{ paddingBottom: '5.5rem' }}>
       {/* ─── Page Header ─── */}
       <div className={styles.pageHeader}>
         <div>
@@ -141,16 +141,11 @@ export default function BlogDashboardPage() {
 
       {/* ─── 6 Key Publishing Metrics Cards ─── */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '1rem',
-          marginBottom: '1.5rem',
-        }}
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6"
       >
         {/* Total Articles */}
         <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel}>Total Articles</div>
+          <div className={styles.kpiLabel} style={{ whiteSpace: 'nowrap' }}>Total Articles</div>
           <div className={styles.kpiValue}>
             {loading ? '—' : (metrics?.totalArticles || 0).toLocaleString()}
           </div>
@@ -159,7 +154,7 @@ export default function BlogDashboardPage() {
 
         {/* Published */}
         <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel} style={{ color: '#059669' }}>
+          <div className={styles.kpiLabel} style={{ color: '#059669', whiteSpace: 'nowrap' }}>
             ● Published Live
           </div>
           <div className={styles.kpiValue}>
@@ -170,7 +165,7 @@ export default function BlogDashboardPage() {
 
         {/* Drafts */}
         <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel} style={{ color: '#d97706' }}>
+          <div className={styles.kpiLabel} style={{ color: '#d97706', whiteSpace: 'nowrap' }}>
             ● Drafts
           </div>
           <div className={styles.kpiValue}>
@@ -181,8 +176,8 @@ export default function BlogDashboardPage() {
 
         {/* Scheduled */}
         <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel} style={{ color: '#0284c7' }}>
-            ● Scheduled Posts
+          <div className={styles.kpiLabel} style={{ color: '#0284c7', whiteSpace: 'nowrap' }}>
+            ● Scheduled
           </div>
           <div className={styles.kpiValue}>
             {loading ? '—' : (metrics?.scheduledCount || 0).toLocaleString()}
@@ -192,8 +187,8 @@ export default function BlogDashboardPage() {
 
         {/* Pending Review */}
         <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel} style={{ color: '#7c3aed' }}>
-            ● Pending Review
+          <div className={styles.kpiLabel} style={{ color: '#7c3aed', whiteSpace: 'nowrap' }}>
+            ● In Review
           </div>
           <div className={styles.kpiValue}>
             {loading ? '—' : (metrics?.pendingReviewCount || 0).toLocaleString()}
@@ -203,8 +198,8 @@ export default function BlogDashboardPage() {
 
         {/* Total Views */}
         <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel} style={{ color: '#0052ff' }}>
-            Total Article Views
+          <div className={styles.kpiLabel} style={{ color: '#0052ff', whiteSpace: 'nowrap' }}>
+            Total Views
           </div>
           <div className={styles.kpiValue}>
             {loading ? '—' : (metrics?.totalViews || 0).toLocaleString()}
@@ -314,9 +309,9 @@ export default function BlogDashboardPage() {
       </div>
 
       {/* ─── Two-Column Operations Layout ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '1.25rem' }}>
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.6fr)] gap-5">
         {/* Left Column: Recently Published Articles Table */}
-        <div className={styles.tableCard}>
+        <div className={styles.tableCard} style={{ minWidth: 0 }}>
           <div
             style={{
               display: 'flex',
@@ -349,14 +344,15 @@ export default function BlogDashboardPage() {
             </Link>
           </div>
 
+          <div style={{ overflowX: 'auto' }}>
           <table className={styles.table}>
             <thead>
               <tr>
                 <th>ARTICLE TITLE</th>
-                <th>CATEGORY</th>
-                <th>AUTHOR</th>
-                <th>VIEWS</th>
-                <th>ACTIONS</th>
+                <th style={{ whiteSpace: 'nowrap' }}>CATEGORY</th>
+                <th style={{ whiteSpace: 'nowrap' }}>AUTHOR</th>
+                <th style={{ whiteSpace: 'nowrap' }}>VIEWS</th>
+                <th style={{ whiteSpace: 'nowrap' }}>ACTIONS</th>
               </tr>
             </thead>
             <tbody>
@@ -375,34 +371,57 @@ export default function BlogDashboardPage() {
               ) : (
                 metrics.recentlyPublished.map((post) => (
                   <tr key={post.id}>
-                    <td>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.86rem' }}>
+                    <td style={{ maxWidth: 280 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
+                        <span
+                          style={{
+                            fontWeight: 700,
+                            color: '#0f172a',
+                            fontSize: '0.84rem',
+                            lineHeight: 1.35,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                          }}
+                          title={post.title}
+                        >
                           {post.title}
                         </span>
-                        <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            color: '#94a3b8',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                          title={`/blog/${post.slug}`}
+                        >
                           /blog/{post.slug}
                         </span>
                       </div>
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <span
                         style={{
                           fontSize: '0.7rem',
                           fontWeight: 700,
                           background: '#f1f5f9',
                           color: '#475569',
-                          padding: '0.2rem 0.5rem',
+                          padding: '0.2rem 0.55rem',
                           borderRadius: 6,
+                          display: 'inline-block',
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         {post.categoryName || 'General'}
                       </span>
                     </td>
-                    <td style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
+                    <td style={{ fontSize: '0.8rem', color: '#334155', fontWeight: 600, whiteSpace: 'nowrap' }}>
                       {post.authorName || 'Tapfolio Team'}
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <span
                         style={{
                           display: 'inline-flex',
@@ -416,8 +435,8 @@ export default function BlogDashboardPage() {
                         <Eye size={13} /> {post.views.toLocaleString()}
                       </span>
                     </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                         <Link
                           href={`/admin/content/blog/create?id=${post.id}`}
                           className={styles.secondaryBtn}
@@ -442,6 +461,7 @@ export default function BlogDashboardPage() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
 
         {/* Right Column: Most Viewed Articles & Categories Breakdown */}
