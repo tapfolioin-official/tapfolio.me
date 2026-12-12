@@ -477,26 +477,58 @@ export default function TapfolioIntelligencePage() {
           { role: 'user', content: text },
         ];
 
-        const firstRes = await fetch(`${ollamaBase}/api/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({
-            model: config.defaultModel,
-            messages: ollamaMessages,
-            tools: config.toolCallingEnabled ? prepData.tools : undefined,
-            stream: false,
-            options: {
-              temperature: config.temperature,
-              num_ctx: config.contextSize,
-              num_predict: config.maxTokens,
-            },
-          }),
-        });
-
-        if (!firstRes.ok) {
-          throw new Error(`Local Ollama error (HTTP ${firstRes.status})`);
+        let firstData: any;
+        try {
+          const firstRes = await fetch(`${ollamaBase}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              model: config.defaultModel,
+              messages: ollamaMessages,
+              tools: config.toolCallingEnabled ? prepData.tools : undefined,
+              stream: false,
+              options: {
+                temperature: config.temperature,
+                num_ctx: config.contextSize,
+                num_predict: config.maxTokens,
+              },
+            }),
+          });
+          if (!firstRes.ok) {
+            throw new Error(`Local Ollama error (HTTP ${firstRes.status})`);
+          }
+          firstData = await firstRes.json();
+        } catch (ollamaErr: unknown) {
+          // If browser-to-local Ollama is blocked by Chrome Private Network Access, fall back to server agent/data engine
+          const fallbackRes = await apiFetch('/api/admin/intelligence/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              conversationId: convId,
+              message: text,
+              source: 'WEB_ADMIN',
+              providerConfig: config,
+            }),
+          });
+          const fallbackData = await fallbackRes.json().catch(() => ({}));
+          if (fallbackRes.ok && fallbackData.reply) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: fallbackData.messageId || `fb_${Date.now()}`,
+                role: 'assistant',
+                content: fallbackData.reply,
+                structuredData: fallbackData.structuredData,
+                pendingApproval: fallbackData.pendingApproval,
+                provider: fallbackData.providerUsed || config.primaryProvider,
+                model: fallbackData.modelUsed || config.defaultModel,
+              },
+            ]);
+            loadConversations(convSearch);
+            return;
+          }
+          throw ollamaErr;
         }
-        const firstData = await firstRes.json();
         const firstMsg = firstData?.message || {};
         const toolCalls = Array.isArray(firstMsg.tool_calls) ? firstMsg.tool_calls : [];
 
