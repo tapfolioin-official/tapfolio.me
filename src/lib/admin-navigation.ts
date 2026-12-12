@@ -587,6 +587,15 @@ export const NAV_SECTIONS: NavSection[] = [
         description: 'Audit trail of administrative actions and security events',
       },
       {
+        id: 'system-admin-activity',
+        label: 'Admin Security Activity',
+        href: '/admin/admin-activity',
+        icon: UserCheck,
+        sectionId: 'system',
+        sectionLabel: 'System',
+        description: 'Per-admin login/logout history, session revocations, and actions sorted by Admin/User ID',
+      },
+      {
         id: 'system-security',
         label: 'Security & UEBA Monitoring',
         href: '/admin/security',

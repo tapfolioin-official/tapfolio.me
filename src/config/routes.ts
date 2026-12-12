@@ -19,6 +19,7 @@ export const ROUTES = {
     REPORTS: "/admin/reports",
     BROADCAST: "/admin/broadcast",
     LOGS: "/admin/logs",
+    ADMIN_ACTIVITY: "/admin/admin-activity",
     SECURITY: "/admin/security",
     SETTINGS: "/admin/settings",
   },
