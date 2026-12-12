@@ -122,6 +122,7 @@ export default function TapfolioIntelligencePage() {
     backendRuntime?: string;
     dbConnected?: boolean;
     dbLatencyMs?: number;
+    groqConfigured?: boolean;
     error?: string;
   }>({ checking: true, connected: false });
   const [loginEmail, setLoginEmail] = useState('');
@@ -264,6 +265,7 @@ export default function TapfolioIntelligencePage() {
           backendRuntime: data.backend?.runtime || 'vercel',
           dbConnected: Boolean(data.database?.connected),
           dbLatencyMs: data.database?.latencyMs,
+          groqConfigured: Boolean(data.cloudInference?.groqConfigured),
         });
         if (data.ollama) setOllamaStatus(data.ollama);
       } else {
@@ -915,19 +917,44 @@ export default function TapfolioIntelligencePage() {
         </button>
       </div>
 
-      {/* Browser-to-Ollama CORS / Availability Guidance */}
-      {config.primaryProvider === 'ollama' && browserOllama.state === 'cors_blocked' && (
-        <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 text-xs text-blue-950 space-y-2">
-          <div className="font-semibold">Enable Browser-to-Local Ollama on {window.location.origin}</div>
-          <p className="text-blue-900">
-            Your browser cannot reach local Ollama because Ollama blocks remote HTTPS origins by default. Run Ollama with{' '}
-            <code>OLLAMA_ORIGINS</code> set, then click <strong>Retry Local Connection</strong> (or use the Tapfolio Intelligence Desktop App):
-          </p>
-          <pre className="p-2.5 rounded-xl bg-slate-900 text-slate-100 overflow-x-auto">
+      {/* Browser-to-Ollama CORS / Availability Guidance + 1-Click Groq Cloud Switch */}
+      {config.primaryProvider === 'ollama' &&
+        (browserOllama.state === 'cors_blocked' || browserOllama.state === 'unavailable') && (
+          <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 text-xs text-blue-950 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold">
+                Local Ollama is not connected on {window.location.origin}
+              </div>
+              {adminSession.groqConfigured && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    saveConfig({
+                      ...config,
+                      primaryProvider: 'groq',
+                      defaultModel:
+                        !config.defaultModel || config.defaultModel === 'qwen2.5:3b'
+                          ? 'openai/gpt-oss-20b'
+                          : config.defaultModel,
+                      localOnlyMode: false,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-semibold shadow-sm transition cursor-pointer"
+                >
+                  Use Groq Cloud (Ready Now)
+                </button>
+              )}
+            </div>
+            <p className="text-blue-900">
+              {adminSession.groqConfigured
+                ? 'Click "Use Groq Cloud (Ready Now)" above to run AI immediately on Tapfolio servers, or start Local Ollama with OLLAMA_ORIGINS and click Retry Local Connection:'
+                : 'Your browser cannot reach local Ollama because Ollama blocks remote HTTPS origins by default. Run Ollama with OLLAMA_ORIGINS set, then click Retry Local Connection:'}
+            </p>
+            <pre className="p-2.5 rounded-xl bg-slate-900 text-slate-100 overflow-x-auto">
 {`OLLAMA_ORIGINS="https://tapfolio.me,https://www.tapfolio.me" ollama serve`}
-          </pre>
-        </div>
-      )}
+            </pre>
+          </div>
+        )}
 
       {/* Inline Admin Reconnect Banner when session is expired/revoked */}
       {!adminSession.checking && !adminSession.connected && (
@@ -1268,12 +1295,24 @@ export default function TapfolioIntelligencePage() {
                   onChange={(e) => {
                     const nextProvider = e.target.value as AiProviderId;
                     let nextModel = config.defaultModel;
-                    if (nextProvider === 'groq' && (!nextModel || nextModel === 'qwen2.5:3b')) {
-                      nextModel = 'openai/gpt-oss-20b';
-                    } else if (nextProvider === 'ollama' && ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'].includes(nextModel)) {
+                    let nextLocalOnly = config.localOnlyMode;
+                    if (nextProvider === 'groq') {
+                      nextLocalOnly = false;
+                      if (!nextModel || nextModel === 'qwen2.5:3b') {
+                        nextModel = 'openai/gpt-oss-20b';
+                      }
+                    } else if (
+                      nextProvider === 'ollama' &&
+                      ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'].includes(nextModel)
+                    ) {
                       nextModel = 'qwen2.5:3b';
                     }
-                    saveConfig({ ...config, primaryProvider: nextProvider, defaultModel: nextModel });
+                    saveConfig({
+                      ...config,
+                      primaryProvider: nextProvider,
+                      defaultModel: nextModel,
+                      localOnlyMode: nextLocalOnly,
+                    });
                   }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                 >
@@ -1340,9 +1379,18 @@ export default function TapfolioIntelligencePage() {
                 <p>
                   Uses server-side <code className="bg-blue-100 px-1 rounded">GROQ_API_KEY</code> (never exposed to the browser).
                   {config.localOnlyMode
-                    ? ' Uncheck "Local-Only Privacy Mode" above to allow Groq Cloud requests.'
+                    ? ' Local-Only Privacy Mode is currently blocking Groq.'
                     : ' Groq Cloud inference is active.'}
                 </p>
+                {config.localOnlyMode && (
+                  <button
+                    type="button"
+                    onClick={() => saveConfig({ ...config, localOnlyMode: false })}
+                    className="px-3 py-1 rounded-lg bg-[#0052FF] text-white font-semibold hover:bg-blue-700"
+                  >
+                    Enable Groq Cloud (Disable Local-Only Mode)
+                  </button>
+                )}
                 <div className="flex flex-wrap gap-1.5">
                   {['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'].map((m) => (
                     <button

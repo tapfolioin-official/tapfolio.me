@@ -28,6 +28,11 @@ export default function FloatingIntelligenceWidget() {
     try {
       const rawBase = (process.env.NEXT_PUBLIC_TAPFOLIO_API_URL || '').trim().replace(/\/+$/, '');
       const apiBase = rawBase && !/^https?:\/\//i.test(rawBase) ? `https://${rawBase}` : rawBase;
+      let providerConfig: Record<string, unknown> | undefined;
+      try {
+        const saved = localStorage.getItem('tapfolio_ai_provider_config');
+        if (saved) providerConfig = JSON.parse(saved);
+      } catch {}
       const reqInit: RequestInit = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -35,6 +40,7 @@ export default function FloatingIntelligenceWidget() {
         body: JSON.stringify({
           message: `[Context page: ${pathname}] ${text}`,
           source: 'WEB_ADMIN',
+          ...(providerConfig ? { providerConfig } : {}),
         }),
       };
       let res: Response;

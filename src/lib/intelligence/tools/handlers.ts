@@ -874,6 +874,63 @@ export const TAPFOLIO_TOOLS: RegisteredTool[] = [
       };
     },
   },
+  {
+    name: 'get_blog_statistics',
+    description:
+      'Retrieve Tapfolio blog post counts (published, draft, scheduled, pending review, archived), total views, and recent published articles.',
+    requiredModule: 'content',
+    approvalLevel: 1,
+    readOnly: true,
+    schema: z.object({}),
+    jsonParameters: { type: 'object', properties: {} },
+    execute: async () => {
+      const [total, published, draft, scheduled, pendingReview, viewsAgg, recentPosts] = await Promise.all([
+        prisma.blogPost.count(),
+        prisma.blogPost.count({ where: { status: 'PUBLISHED' } }),
+        prisma.blogPost.count({ where: { status: 'DRAFT' } }),
+        prisma.blogPost.count({ where: { status: 'SCHEDULED' } }),
+        prisma.blogPost.count({ where: { status: 'PENDING_REVIEW' } }),
+        prisma.blogPost.aggregate({ _sum: { views: true } }),
+        prisma.blogPost.findMany({
+          where: { status: 'PUBLISHED' },
+          orderBy: { publishedAt: 'desc' },
+          take: 5,
+          select: { title: true, slug: true, views: true, publishedAt: true },
+        }),
+      ]);
+
+      const totalViews = viewsAgg._sum.views || 0;
+
+      return {
+        success: true,
+        summary: `Blog statistics: ${published} published articles (${total} total, ${draft} drafts, ${scheduled} scheduled, ${pendingReview} pending review, ${totalViews} total views).`,
+        data: { total, published, draft, scheduled, pendingReview, totalViews, recentPosts },
+        structured: {
+          title: 'Tapfolio Blog Statistics',
+          source: 'PostgreSQL (BlogPost)',
+          metrics: [
+            { label: 'Published Blogs', value: published, tone: 'positive' },
+            { label: 'Drafts', value: draft },
+            { label: 'Total Articles', value: total },
+            { label: 'Total Views', value: totalViews },
+          ],
+          table:
+            recentPosts.length > 0
+              ? {
+                  columns: ['Title', 'Slug', 'Views', 'Published'],
+                  rows: recentPosts.map((p) => [
+                    p.title,
+                    p.slug,
+                    p.views,
+                    p.publishedAt ? p.publishedAt.toISOString().slice(0, 10) : '—',
+                  ]),
+                }
+              : undefined,
+          links: [{ label: 'Blog Dashboard', href: '/admin/content/blog' }],
+        },
+      };
+    },
+  },
 ];
 
 export function findRegisteredTool(name: string): RegisteredTool | undefined {
