@@ -107,7 +107,7 @@ export async function deriveSessionKey(
   userSessionToken: string,
   baseSecret: string = SERVER_MASTER_SECRET
 ): Promise<string> {
-  const context = `tapfolio-session-auth-v2:${userSessionToken.trim()}`;
+  const context = `session_key:${userSessionToken.trim()}`;
   return computeHmacSha256(context, baseSecret);
 }
 
@@ -161,6 +161,11 @@ export async function resolveRequestSecret(request: Request | NextRequest): Prom
       if (cookie) sessionToken = cookie;
     } catch (_) {}
   }
+  if (!sessionToken) {
+    const rawCookies = request.headers.get('cookie') || '';
+    const match = rawCookies.match(/pertap_jwt=([^;]+)/);
+    if (match?.[1]) sessionToken = match[1];
+  }
 
   if (sessionToken && sessionToken.trim().length > 0) {
     return deriveSessionKey(sessionToken.trim());
@@ -176,7 +181,7 @@ export async function deriveHandshakeKey(
   handshakeId: string,
   baseSecret: string = SERVER_MASTER_SECRET
 ): Promise<string> {
-  const context = `tapfolio-preauth-handshake-v1:${handshakeId.trim()}`;
+  const context = `handshake_key:${handshakeId.trim()}`;
   return computeHmacSha256(context, baseSecret);
 }
 

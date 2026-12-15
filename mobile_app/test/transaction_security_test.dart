@@ -128,6 +128,42 @@ void main() {
       );
     });
 
+    test('UTF-8 response body bytes match the backend SHA-256 contract', () {
+      const responseBody = '{"success":true,"displayName":"Tapfólio 🔐"}';
+      const expectedBodyHash =
+          '0426cd148c00c40772600a6db42733a85a25dc1fb302b1f6bff89c1fb75bcc83';
+      final responseBytes = utf8.encode(responseBody);
+      final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
+      const responseStatus = 403;
+      final signature = TransactionSecurityService.computeResponseSignature(
+        statusCode: responseStatus,
+        timestamp: timestamp,
+        nonce: nonce,
+        bodyHash: expectedBodyHash,
+        explicitKey: testKey,
+      );
+      final response = http.Response.bytes(
+        responseBytes,
+        responseStatus,
+        headers: {
+          'x-pertap-response-timestamp': timestamp,
+          'x-pertap-response-signature': signature,
+        },
+      );
+
+      expect(TransactionSecurityService.computeBodyHash(response.bodyBytes), expectedBodyHash);
+      expect(response.bodyBytes, responseBytes);
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: nonce,
+          endpointPath: '/api/auth/login',
+          explicitKey: testKey,
+        ),
+        returnsNormally,
+      );
+    });
+
     test('Missing response signature on required endpoint throws SecurityException', () {
       TransactionSecurityService.setSessionKey(testKey);
 
@@ -508,6 +544,63 @@ void main() {
 
       expect(headers['X-Pertap-Handshake'], 'hs_1715000000_abcdef');
       expect(headers['X-Pertap-Signature'], hasLength(64));
+    });
+
+    test('preferHandshake uses handshake key even when a stale session key exists', () {
+      TransactionSecurityService.setHandshakeCredentials(
+        token: 'hs_preauth_token',
+        key: 'handshake_key_preauth',
+      );
+      TransactionSecurityService.setSessionKey('stale_session_key');
+
+      final headers = TransactionSecurityService.signRequest(
+        method: 'POST',
+        path: '/api/auth/login',
+        body: jsonEncode({'email': 'test@tapfolio.me'}),
+        explicitNonce: '1234567890abcdef1234567890abcdef',
+        preferHandshake: true,
+      );
+
+      final expectedRequestHeaders = TransactionSecurityService.signRequest(
+        method: 'POST',
+        path: '/api/auth/login',
+        body: jsonEncode({'email': 'test@tapfolio.me'}),
+        explicitNonce: '1234567890abcdef1234567890abcdef',
+        explicitKey: 'handshake_key_preauth',
+      );
+
+      expect(headers['X-Pertap-Handshake'], 'hs_preauth_token');
+      expect(headers['X-Pertap-Signature'], expectedRequestHeaders['X-Pertap-Signature']);
+
+      const responseBody = '{"success":true}';
+      final bodyHash = TransactionSecurityService.computeBodyHash(responseBody);
+      final ts = DateTime.now().millisecondsSinceEpoch.toString();
+      final responseSig = TransactionSecurityService.computeResponseSignature(
+        statusCode: 200,
+        timestamp: ts,
+        nonce: '1234567890abcdef1234567890abcdef',
+        bodyHash: bodyHash,
+        explicitKey: 'handshake_key_preauth',
+      );
+
+      final response = http.Response(
+        responseBody,
+        200,
+        headers: {
+          'x-pertap-response-timestamp': ts,
+          'x-pertap-response-signature': responseSig,
+        },
+      );
+
+      expect(
+        () => TransactionSecurityService.verifyResponseIntegrity(
+          response: response,
+          requestNonce: '1234567890abcdef1234567890abcdef',
+          endpointPath: '/api/auth/login',
+          preferHandshake: true,
+        ),
+        returnsNormally,
+      );
     });
   });
 }

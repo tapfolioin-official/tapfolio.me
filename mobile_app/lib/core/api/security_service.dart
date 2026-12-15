@@ -107,8 +107,24 @@ class TransactionSecurityService {
       (_handshakeKey != null && _handshakeKey!.isNotEmpty) ||
       _envSecret.isNotEmpty;
 
+  /// Whether ephemeral handshake credentials are currently provisioned.
+  static bool get hasHandshakeKey =>
+      (_handshakeToken != null && _handshakeToken!.isNotEmpty) &&
+      (_handshakeKey != null && _handshakeKey!.isNotEmpty);
+
   /// Resolves the current active signing key securely without exposing secrets.
-  static String _resolveSigningKey() {
+  static String _resolveSigningKey({bool preferHandshake = false}) {
+    if (preferHandshake) {
+      if (_handshakeKey != null && _handshakeKey!.isNotEmpty) {
+        return _handshakeKey!;
+      }
+      if (_envSecret.isNotEmpty) {
+        return _envSecret;
+      }
+      throw const SecurityException(
+        'No ephemeral handshake signing key provisioned for unauthenticated request.',
+      );
+    }
     if (_sessionKey != null && _sessionKey!.isNotEmpty) {
       return _sessionKey!;
     }
@@ -166,6 +182,7 @@ class TransactionSecurityService {
     required Object? body,
     String? explicitNonce,
     String? explicitKey,
+    bool preferHandshake = false,
   }) {
     final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
     final nonce = explicitNonce ?? generateNonce();
@@ -179,7 +196,7 @@ class TransactionSecurityService {
     final canonicalString =
         '${method.toUpperCase()}\n$canonicalPath\n$canonicalQuery\n$timestamp\n$nonce\n$bodyHash';
 
-    final secretToUse = explicitKey ?? _resolveSigningKey();
+    final secretToUse = explicitKey ?? _resolveSigningKey(preferHandshake: preferHandshake);
     final hmac = Hmac(sha256, utf8.encode(secretToUse));
     final signature = hmac.convert(utf8.encode(canonicalString)).toString();
 
@@ -191,7 +208,7 @@ class TransactionSecurityService {
       'X-Pertap-Signature': signature,
     };
 
-    if (_sessionKey == null && _handshakeToken != null) {
+    if ((preferHandshake || _sessionKey == null) && _handshakeToken != null) {
       headers['X-Pertap-Handshake'] = _handshakeToken!;
     }
 
@@ -206,9 +223,10 @@ class TransactionSecurityService {
     required String nonce,
     String bodyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     String? explicitKey,
+    bool preferHandshake = false,
   }) {
     final canonical = '$statusCode\n$timestamp\n$nonce\n$bodyHash';
-    final keyToUse = explicitKey ?? _resolveSigningKey();
+    final keyToUse = explicitKey ?? _resolveSigningKey(preferHandshake: preferHandshake);
     final hmac = Hmac(sha256, utf8.encode(keyToUse));
     return hmac.convert(utf8.encode(canonical)).toString();
   }
@@ -220,6 +238,7 @@ class TransactionSecurityService {
     required String requestNonce,
     String? endpointPath,
     String? explicitKey,
+    bool preferHandshake = false,
   }) {
     final requiresSignature = EndpointSecurityPolicy.requiresResponseSignature(endpointPath);
 
@@ -302,6 +321,7 @@ class TransactionSecurityService {
       nonce: requestNonce.trim(),
       bodyHash: responseBodyHash,
       explicitKey: explicitKey,
+      preferHandshake: preferHandshake,
     );
 
     // 7. Constant-time signature verification

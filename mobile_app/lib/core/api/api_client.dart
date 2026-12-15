@@ -89,8 +89,12 @@ class ApiClient {
 
   /// Bootstraps an ephemeral device handshake credential for unauthenticated requests.
   /// Eliminates the need for any hardcoded master secret in the application binary.
-  Future<void> ensureHandshake() async {
-    if (TransactionSecurityService.hasActiveKey) return;
+  Future<void> ensureHandshake({bool forceHandshake = false}) async {
+    if (forceHandshake) {
+      if (TransactionSecurityService.hasHandshakeKey) return;
+    } else if (TransactionSecurityService.hasActiveKey) {
+      return;
+    }
     try {
       final handshakeUrl = Uri.parse('$baseUrl${ApiEndpoints.handshake}');
       final res = await _client.get(handshakeUrl).timeout(const Duration(seconds: 8));
@@ -113,7 +117,10 @@ class ApiClient {
 
     // In automated widget/unit test harnesses where no live HTTP server is running,
     // provision a mock test credential if uninitialized so that offline tests don't stall.
-    if (!TransactionSecurityService.hasActiveKey) {
+    final missingRequiredKey = forceHandshake
+        ? !TransactionSecurityService.hasHandshakeKey
+        : !TransactionSecurityService.hasActiveKey;
+    if (missingRequiredKey) {
       final isFlutterTest = const bool.fromEnvironment('FLUTTER_TEST') ||
           (!kIsWeb && (Platform.environment['FLUTTER_TEST'] == 'true' || Platform.environment.containsKey('FLUTTER_TEST')));
       if (isFlutterTest) {
@@ -136,11 +143,17 @@ class ApiClient {
     final url = Uri.parse('$baseUrl$path');
     AppLogger.info('HTTP $method -> $url');
 
-    // Automatically bootstrap ephemeral handshake key if no transaction key is active
-    if (!TransactionSecurityService.hasActiveKey &&
-        path != ApiEndpoints.handshake &&
-        path != ApiEndpoints.version) {
-      await ensureHandshake();
+    final preferHandshake = !authenticated;
+
+    // Anonymous auth flows must use the ephemeral handshake key rather than any
+    // stale authenticated session key in memory, while keeping any active session
+    // intact for unrelated utility checks.
+    if (path != ApiEndpoints.handshake) {
+      if (preferHandshake && !TransactionSecurityService.hasHandshakeKey) {
+        await ensureHandshake(forceHandshake: true);
+      } else if (!preferHandshake && !TransactionSecurityService.hasActiveKey) {
+        await ensureHandshake();
+      }
     }
 
     final finalHeaders = _getHeaders();
@@ -170,6 +183,7 @@ class ApiClient {
           path: url.toString(),
           body: body,
           explicitNonce: nonce,
+          preferHandshake: preferHandshake,
         );
         request.headers.addAll(securityHeaders);
 
@@ -209,6 +223,7 @@ class ApiClient {
       response: response,
       requestNonce: lastNonce,
       endpointPath: path,
+      preferHandshake: preferHandshake,
     );
 
     // Automatically check for JWT updates in headers/body

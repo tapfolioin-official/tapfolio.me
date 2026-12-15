@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../core/api/api_client.dart';
 import '../core/api/api_endpoints.dart';
+import '../core/api/security_service.dart';
 import '../core/storage/local_storage.dart';
 import '../core/utils/logger.dart';
 import '../models/user.dart';
@@ -106,6 +107,7 @@ class AuthService {
     } catch (_) {}
     _currentUser = null;
     await _storage.clearJwtToken();
+    TransactionSecurityService.clearSessionKeys();
     AppLogger.info('Session cleared. Logged out.');
   }
 }

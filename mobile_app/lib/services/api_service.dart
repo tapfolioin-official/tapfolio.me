@@ -372,6 +372,7 @@ class ApiService {
       }
     } catch (_) {}
     await _storage.clearJwtToken();
+    TransactionSecurityService.clearSessionKeys();
     await _cache.clearAll();
   }
 

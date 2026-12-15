@@ -133,7 +133,14 @@ export async function deriveHandshakeKey(handshakeToken: string): Promise<string
  * Derives keys deterministically using server secrets; never trusts client-supplied secrets.
  */
 export async function resolveRequestSecret(request: Request | NextRequest): Promise<string> {
-  // 1. Session-based key derivation (authenticated mobile requests)
+  // Prefer a handshake key when supplied. Mobile clients use it until their
+  // session-derived key has been provisioned, even if a JWT is also present.
+  const handshake = request.headers.get('x-pertap-handshake');
+  if (handshake && handshake.trim().length > 0) {
+    return deriveHandshakeKey(handshake.trim());
+  }
+
+  // 2. Session-based key derivation (authenticated mobile requests)
   let token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) {
     token = request.headers.get('x-pertap-token') ?? undefined;
@@ -145,12 +152,6 @@ export async function resolveRequestSecret(request: Request | NextRequest): Prom
   }
   if (token && token.trim().length > 0) {
     return deriveSessionKey(token.trim());
-  }
-
-  // 2. Handshake-based key derivation (unauthenticated mobile requests)
-  const handshake = request.headers.get('x-pertap-handshake');
-  if (handshake && handshake.trim().length > 0) {
-    return deriveHandshakeKey(handshake.trim());
   }
 
   // 3. Fallback to master transaction secret

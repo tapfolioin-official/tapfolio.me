@@ -1,12 +1,21 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import {
   verifyTransactionSecurity,
   generateResponseSignature,
   deriveSessionKey,
   deriveHandshakeKey,
+  resolveRequestSecret,
+  signServerResponse,
   computeHmacSha256,
   computeSha256,
 } from '../src/lib/security';
+import {
+  deriveSessionKey as deriveEdgeSessionKey,
+  deriveHandshakeKey as deriveEdgeHandshakeKey,
+  resolveRequestSecret as resolveEdgeRequestSecret,
+  verifyTransactionSecurity as verifyEdgeTransactionSecurity,
+  secureJsonResponse as edgeSecureJsonResponse,
+} from '../src/lib/edge-security';
 import crypto from 'crypto';
 
 async function runComprehensiveSecurityAudit() {
@@ -25,6 +34,115 @@ async function runComprehensiveSecurityAudit() {
       console.error(`  [FAIL] ${testName}: ${failureDetail || 'Assertion failed'}`);
       failed++;
     }
+  }
+
+  // Middleware and route handlers must derive the same keys for the same credentials.
+  const contractToken = 'shared_contract_test_jwt';
+  const contractHandshake = 'shared_contract_test_handshake';
+  assert(
+    (await deriveEdgeSessionKey(contractToken)) === (await deriveSessionKey(contractToken)),
+    '0. Middleware and route session-key derivation match'
+  );
+  assert(
+    (await deriveEdgeHandshakeKey(contractHandshake)) === (await deriveHandshakeKey(contractHandshake)),
+    '0. Middleware and route handshake-key derivation match'
+  );
+  const resumedSessionRequest = new NextRequest('http://localhost:3000/api/profile', {
+    method: 'GET',
+    headers: {
+      authorization: `Bearer ${contractToken}`,
+      'x-pertap-handshake': contractHandshake,
+    },
+  });
+  assert(
+    (await resolveEdgeRequestSecret(resumedSessionRequest)) ===
+      (await resolveRequestSecret(resumedSessionRequest)) &&
+      (await resolveRequestSecret(resumedSessionRequest)) ===
+        (await deriveHandshakeKey(contractHandshake)),
+    '0. Middleware and route use the handshake key while mobile session key is unprovisioned'
+  );
+
+  // Both mobile auth endpoints pass the same Edge HMAC gate before route logic.
+  const authHandshakeToken = 'hs_auth_contract_test';
+  const authHandshakeKey = await deriveHandshakeKey(authHandshakeToken);
+  const authCases = [
+    {
+      path: '/api/auth/login',
+      body: JSON.stringify({ email: 'test@example.invalid', password: 'not-a-real-password' }),
+    },
+    {
+      path: '/api/auth/google',
+      body: JSON.stringify({ idToken: 'invalid-test-token' }),
+    },
+  ];
+
+  for (const [index, authCase] of authCases.entries()) {
+    const authTimestamp = Date.now().toString();
+    const authNonce = `auth-contract-nonce-${index}`;
+    const authBodyHash = await computeSha256(authCase.body);
+    const authCanonical =
+      `POST\n${authCase.path}\n\n${authTimestamp}\n${authNonce}\n${authBodyHash}`;
+    const authSignature = await computeHmacSha256(authCanonical, authHandshakeKey);
+    const authRequest = new NextRequest(`http://localhost:3000${authCase.path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-pertap-client': 'mobile-app',
+        'x-pertap-handshake': authHandshakeToken,
+        'x-pertap-timestamp': authTimestamp,
+        'x-pertap-nonce': authNonce,
+        'x-pertap-body-hash': authBodyHash,
+        'x-pertap-signature': authSignature,
+      },
+    });
+
+    const edgeVerification = await verifyEdgeTransactionSecurity(authRequest);
+    assert(
+      edgeVerification.valid,
+      `0. Edge middleware accepts the ${authCase.path} handshake signature`
+    );
+
+    const edgeErrorPayload = {
+      error: 'Invalid transaction signature: HMAC-SHA256 signature mismatch.',
+      code: 'SECURITY_INTEGRITY_VIOLATION',
+    };
+    const edgeErrorResponse = await edgeSecureJsonResponse(
+      authRequest,
+      edgeErrorPayload,
+      { status: 403 }
+    );
+    const edgeErrorBytes = new Uint8Array(await edgeErrorResponse.arrayBuffer());
+    const edgeErrorTimestamp = edgeErrorResponse.headers.get('x-pertap-response-timestamp')!;
+    const edgeErrorSignature = edgeErrorResponse.headers.get('x-pertap-response-signature')!;
+    const edgeErrorBodyHash = await computeSha256(edgeErrorBytes);
+    const expectedEdgeErrorSignature = await computeHmacSha256(
+      `403\n${edgeErrorTimestamp}\n${authNonce}\n${edgeErrorBodyHash}`,
+      authHandshakeKey
+    );
+    assert(
+      new TextDecoder().decode(edgeErrorBytes) === JSON.stringify(edgeErrorPayload) &&
+        edgeErrorBodyHash === 'ab7ed02b7a8e120e6823d4a4810c6e2470e5bbdef271f820ae1550930a73d018' &&
+        edgeErrorSignature === expectedEdgeErrorSignature,
+      `0. ${authCase.path} middleware error signature covers its exact response bytes`
+    );
+
+    const routeResponse = await signServerResponse(
+      authRequest,
+      NextResponse.json({ success: true, displayName: 'Tapfólio 🔐' })
+    );
+    const routeResponseBytes = new Uint8Array(await routeResponse.arrayBuffer());
+    const routeResponseTimestamp = routeResponse.headers.get('x-pertap-response-timestamp')!;
+    const routeResponseSignature = routeResponse.headers.get('x-pertap-response-signature')!;
+    const routeResponseBodyHash = await computeSha256(routeResponseBytes);
+    const expectedRouteResponseSignature = await computeHmacSha256(
+      `${routeResponse.status}\n${routeResponseTimestamp}\n${authNonce}\n${routeResponseBodyHash}`,
+      authHandshakeKey
+    );
+    assert(
+      routeResponse.headers.get('x-pertap-body-hash') === routeResponseBodyHash &&
+        routeResponseSignature === expectedRouteResponseSignature,
+      `0. ${authCase.path} route response signature covers exact UTF-8 bytes`
+    );
   }
 
   // 1. Web browser transparency (non-mobile requests pass without disruption)
