@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../core/api/api_client.dart';
 import '../core/api/api_endpoints.dart';
 import '../core/api/security_service.dart';
@@ -627,6 +628,75 @@ class ApiService {
       return {
         'success': false,
         'error': data?['error'] ?? 'Avatar upload failed.',
+      };
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadResume(
+    Uint8List bytes,
+    String filename,
+    String mimeType,
+  ) async {
+    try {
+      final url = Uri.parse('$baseUrl${ApiEndpoints.upload}');
+      final request = http.MultipartRequest('POST', url);
+
+      final headers = <String, String>{};
+      final token = _storage.jwtToken;
+      if (token != null && token.isNotEmpty) {
+        headers['Cookie'] = 'pertap_jwt=$token';
+        headers['Authorization'] = 'Bearer $token';
+        headers['X-Pertap-Token'] = token;
+      }
+
+      MediaType? mediaType;
+      try {
+        mediaType = MediaType.parse(mimeType);
+      } catch (_) {}
+
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename,
+          contentType: mediaType,
+        ),
+      );
+
+      if (!TransactionSecurityService.hasActiveKey) {
+        await _apiClient.ensureHandshake();
+      }
+
+      final nonce = TransactionSecurityService.generateNonce();
+      final securityHeaders = TransactionSecurityService.signRequest(
+        method: 'POST',
+        path: url.toString(),
+        body: bytes,
+        explicitNonce: nonce,
+      );
+      headers.addAll(securityHeaders);
+      request.headers.addAll(headers);
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+
+      TransactionSecurityService.verifyResponseIntegrity(
+        response: response,
+        requestNonce: nonce,
+        endpointPath: ApiEndpoints.upload,
+      );
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 &&
+          data != null &&
+          data['success'] == true) {
+        return {'success': true, 'url': data['url']};
+      }
+      return {
+        'success': false,
+        'error': data?['error'] ?? 'Resume upload failed.',
       };
     } catch (e) {
       return {'success': false, 'error': e.toString()};

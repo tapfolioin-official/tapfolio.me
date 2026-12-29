@@ -20,6 +20,7 @@ class Profile {
   final int tapCount;
   final List<Tag> tags;
   final List<SocialLink> socials;
+  final String? resumeUrl;
   final Map<String, dynamic>? theme;
 
   Profile({
@@ -39,6 +40,7 @@ class Profile {
     required this.tapCount,
     required this.tags,
     required this.socials,
+    this.resumeUrl,
     this.theme,
   }) {
     debugPrint('[PROFILE-CONSTRUCTOR-BODY] Successfully entered constructor body!');
@@ -104,6 +106,7 @@ class Profile {
       tapCount: tapCountVal,
       tags: tagsList.map((i) => Tag.fromJson(i as Map<String, dynamic>?)).toList(),
       socials: socialsList.map((i) => SocialLink.fromJson(i as Map<String, dynamic>?)).toList(),
+      resumeUrl: json['resumeUrl'] as String?,
       theme: parsedTheme,
     );
   }
@@ -126,6 +129,7 @@ class Profile {
       'tapCount': tapCount,
       'tags': tags.map((i) => i.toJson()).toList(),
       'socials': socials.map((i) => i.toJson()).toList(),
+      if (resumeUrl != null) 'resumeUrl': resumeUrl,
       if (theme != null) 'theme': theme,
     };
   }

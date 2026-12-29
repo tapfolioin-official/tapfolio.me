@@ -385,8 +385,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
         }
       } else if (sec == 'socials' && socials.isNotEmpty) {
         sectionsList.add(_buildSocialGrid(socials, themeSettings));
-      } else if (sec == 'portfolio' && (p['portfolioUrl'] as String? ?? '').isNotEmpty) {
-        sectionsList.add(_buildPortfolioCard(p['portfolioUrl'] as String, themeSettings));
+      } else if (sec == 'portfolio') {
+        final resumeUrl = p['resumeUrl'] as String? ?? '';
+        final portfolioUrl = p['portfolioUrl'] as String? ?? '';
+        if (resumeUrl.isNotEmpty) {
+          sectionsList.add(_buildResumeCard(resumeUrl, widget.username, themeSettings));
+        }
+        if (portfolioUrl.isNotEmpty) {
+          sectionsList.add(_buildPortfolioCard(portfolioUrl, themeSettings));
+        }
       } else if (sec == 'projects' && projects.isNotEmpty) {
         sectionsList.add(_buildProjectsSection(projects, themeSettings));
       }
@@ -837,6 +844,69 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
           ),
         );
       }).toList(),
+    );
+  }
+
+  // ─── Resume Card ───────────────────────────────────────────────────────────
+
+  Widget _buildResumeCard(String url, String username, ProfileThemeSettings theme) {
+    final surfaceColor = theme.surfaceColor;
+    final borderColor = theme.borderColor;
+    final borderRadius = theme.cardBorderRadius;
+    final textColor = theme.textColor;
+    final resolvedUrl = url.startsWith('data:')
+        ? '${_api.baseUrl}/api/resume/${Uri.encodeComponent(username)}'
+        : (url.startsWith('http') ? url : 'https://www.tapfolio.me$url');
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor.withOpacity(theme.cardOpacity),
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: InkWell(
+        onTap: () async {
+          final uri = Uri.parse(resolvedUrl);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        },
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.description_outlined, color: textColor, size: 18),
+                  const SizedBox(width: 10),
+                  Text(
+                    'View Resume / CV',
+                    style: GoogleFonts.outfit(
+                      color: textColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              Icon(
+                Icons.keyboard_arrow_right_rounded,
+                color: textColor.withOpacity(0.5),
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

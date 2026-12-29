@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/profile.dart';
 import '../models/tag.dart';
 import '../services/api_service.dart';
@@ -686,6 +688,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
       _SettingsItemData(
         section: 'Account',
+        title: 'Resume / CV',
+        subtitle: (_profile?.resumeUrl ?? '').isNotEmpty
+            ? 'View, replace, or remove your resume'
+            : 'Upload PDF/Doc or add a resume link',
+        icon: Icons.description_outlined,
+        iconColor: const Color(0xFF0EA5E9),
+        onTap: () {
+          if (_profile != null) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ProfileDetailsSettingsScreen(
+                  profile: _profile!,
+                  onUpdated: _fetchProfile,
+                ),
+              ),
+            );
+          }
+        },
+      ),
+      _SettingsItemData(
+        section: 'Account',
         title: 'My Cards',
         subtitle: 'Create, edit and manage your cards',
         icon: Icons.credit_card_outlined,
@@ -1214,10 +1238,14 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
   late TextEditingController _phoneController;
   late TextEditingController _whatsappController;
   late TextEditingController _locationController;
+  late TextEditingController _resumeUrlController;
   final _tagController = TextEditingController();
 
   late Profile _profile;
   bool _saving = false;
+  bool _uploadingResume = false;
+  String _resumeUrl = '';
+  String? _uploadedResumeName;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
   Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
@@ -1237,6 +1265,10 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
     _phoneController = TextEditingController(text: _profile.phone ?? '');
     _whatsappController = TextEditingController(text: _profile.whatsapp ?? '');
     _locationController = TextEditingController(text: _profile.location ?? '');
+    _resumeUrl = _profile.resumeUrl ?? '';
+    _resumeUrlController = TextEditingController(
+      text: _resumeUrl.startsWith('data:') ? '' : _resumeUrl,
+    );
   }
 
   @override
@@ -1247,6 +1279,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
     _phoneController.dispose();
     _whatsappController.dispose();
     _locationController.dispose();
+    _resumeUrlController.dispose();
     _tagController.dispose();
     super.dispose();
   }
@@ -1262,6 +1295,9 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
         'phone': _phoneController.text.trim(),
         'whatsapp': _whatsappController.text.trim(),
         'location': _locationController.text.trim(),
+        'resumeUrl': _resumeUrlController.text.trim().isNotEmpty
+            ? _resumeUrlController.text.trim()
+            : _resumeUrl,
         'isOnline': _profile.isOnline,
         'tags': _profile.tags.map((t) => {'text': t.text, 'type': t.type}).toList(),
       };
@@ -1280,6 +1316,10 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
       if (mounted) {
         setState(() {
           _profile = profileObj;
+          _resumeUrl = profileObj.resumeUrl ?? _resumeUrl;
+          if (!_resumeUrl.startsWith('data:')) {
+            _resumeUrlController.text = _resumeUrl;
+          }
         });
         widget.onUpdated();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1327,6 +1367,10 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
 
         setState(() {
           _profile = profileObj;
+          _resumeUrl = profileObj.resumeUrl ?? _resumeUrl;
+          if (!_resumeUrl.startsWith('data:')) {
+            _resumeUrlController.text = _resumeUrl;
+          }
         });
         widget.onUpdated();
         if (mounted) {
@@ -1343,6 +1387,155 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _mimeTypeForFilename(String filename) {
+    final lower = filename.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.doc')) return 'application/msword';
+    if (lower.endsWith('.docx')) {
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    return 'application/octet-stream';
+  }
+
+  Future<void> _pickAndUploadResume() async {
+    try {
+      const XTypeGroup typeGroup = XTypeGroup(
+        label: 'Resume / Documents',
+        extensions: <String>['pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'webp'],
+      );
+      final XFile? file = await openFile(acceptedTypeGroups: <XTypeGroup>[typeGroup]);
+      if (file == null) return;
+
+      final Uint8List bytes = await file.readAsBytes();
+      if (bytes.length > 10 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Resume file must be 10 MB or smaller.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+
+      setState(() => _uploadingResume = true);
+      final mimeType = _mimeTypeForFilename(file.name);
+      final uploadRes = await _apiService.uploadResume(bytes, file.name, mimeType);
+
+      if (uploadRes['success'] != true || (uploadRes['url'] as String? ?? '').isEmpty) {
+        throw Exception(uploadRes['error'] ?? 'Resume upload failed.');
+      }
+
+      final uploadedUrl = uploadRes['url'] as String;
+      final updateRes = await _apiService.updateProfile({'resumeUrl': uploadedUrl});
+      if (updateRes['success'] != true) {
+        throw Exception(updateRes['error'] ?? 'Failed to save resume URL.');
+      }
+
+      final profileObj = updateRes['profile'] is Profile
+          ? updateRes['profile'] as Profile
+          : Profile.fromJson(updateRes['profile'] as Map<String, dynamic>?);
+
+      if (mounted) {
+        setState(() {
+          _profile = profileObj;
+          _resumeUrl = uploadedUrl;
+          _uploadedResumeName = file.name;
+          _resumeUrlController.text = uploadedUrl.startsWith('data:') ? '' : uploadedUrl;
+        });
+        widget.onUpdated();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Resume uploaded and saved!'),
+            backgroundColor: Color(0xFF10B981),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Resume upload failed: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingResume = false);
+    }
+  }
+
+  Future<void> _removeResume() async {
+    setState(() => _uploadingResume = true);
+    try {
+      final updateRes = await _apiService.updateProfile({'resumeUrl': ''});
+      if (updateRes['success'] != true) {
+        throw Exception(updateRes['error'] ?? 'Failed to remove resume.');
+      }
+      final profileObj = updateRes['profile'] is Profile
+          ? updateRes['profile'] as Profile
+          : Profile.fromJson(updateRes['profile'] as Map<String, dynamic>?);
+
+      if (mounted) {
+        setState(() {
+          _profile = profileObj;
+          _resumeUrl = '';
+          _uploadedResumeName = null;
+          _resumeUrlController.clear();
+        });
+        widget.onUpdated();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Resume removed.'),
+            backgroundColor: Color(0xFF64748B),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Remove failed: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingResume = false);
+    }
+  }
+
+  Future<void> _openResumePreview() async {
+    final activeUrl = _resumeUrlController.text.trim().isNotEmpty
+        ? _resumeUrlController.text.trim()
+        : _resumeUrl;
+    if (activeUrl.isEmpty) return;
+
+    final targetUrl = activeUrl.startsWith('data:')
+        ? '${_apiService.baseUrl}/api/resume/${Uri.encodeComponent(_profile.username)}'
+        : activeUrl;
+
+    try {
+      final uri = Uri.parse(targetUrl);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open resume: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 
@@ -1369,6 +1562,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
         tapCount: _profile.tapCount,
         tags: [..._profile.tags, newTag],
         socials: _profile.socials,
+        resumeUrl: _profile.resumeUrl,
         theme: _profile.theme,
       );
       _tagController.clear();
@@ -1396,6 +1590,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
         tapCount: _profile.tapCount,
         tags: updated,
         socials: _profile.socials,
+        resumeUrl: _profile.resumeUrl,
         theme: _profile.theme,
       );
     });
@@ -1486,6 +1681,163 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
             _buildTextField(label: 'WhatsApp', controller: _whatsappController, keyboardType: TextInputType.phone),
             const SizedBox(height: 14),
             _buildTextField(label: 'Location', controller: _locationController),
+            const SizedBox(height: 24),
+
+            // Resume / CV section
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.description_outlined, size: 18, color: Color(0xFF0052FF)),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Resume / CV',
+                            style: GoogleFonts.outfit(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: _textColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_uploadingResume)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0052FF)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Upload a PDF/DOC/image (up to 10 MB) or paste an external resume URL.',
+                    style: GoogleFonts.outfit(fontSize: 12, color: _subtitleColor),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _resumeUrlController,
+                    style: GoogleFonts.outfit(color: _textColor, fontSize: 13.5),
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      hintText: _resumeUrl.startsWith('data:')
+                          ? 'Paste a link to replace uploaded file...'
+                          : 'https://drive.google.com/your-resume.pdf',
+                      hintStyle: GoogleFonts.outfit(color: _subtitleColor, fontSize: 12.5),
+                      filled: true,
+                      fillColor: _inputBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: _inputBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: _inputBorder),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFF0052FF), width: 1.5),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0052FF),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: (_uploadingResume || _saving) ? null : _pickAndUploadResume,
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: Text(
+                        _uploadingResume
+                            ? 'Uploading...'
+                            : (_resumeUrl.isNotEmpty ? 'Replace Resume File' : 'Upload PDF / Doc'),
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 13.5),
+                      ),
+                    ),
+                  ),
+                  if (_resumeUrl.isNotEmpty || _resumeUrlController.text.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _inputBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _inputBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.picture_as_pdf_outlined, size: 18, color: Color(0xFF10B981)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _uploadedResumeName ??
+                                  (_resumeUrl.startsWith('data:')
+                                      ? 'Uploaded Resume Document'
+                                      : 'Resume Link Saved'),
+                              style: GoogleFonts.outfit(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: _textColor,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _openResumePreview,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'View',
+                              style: GoogleFonts.outfit(
+                                color: const Color(0xFF0052FF),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _uploadingResume ? null : _removeResume,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'Remove',
+                              style: GoogleFonts.outfit(
+                                color: Colors.redAccent,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
 
             // Tags section
