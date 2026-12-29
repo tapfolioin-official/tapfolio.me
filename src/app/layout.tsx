@@ -12,45 +12,58 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://www.tapfolio.me"),
-  title: "Tapfolio | Smart NFC Professional Profiles & Digital Cards",
-  description: "Redefine your networking with Tapfolio. Share interactive profiles instantly via smart NFC cards, track analytics, and build professional connections.",
-  keywords: ["NFC profile", "tap portfolio", "digital business card", "networking tracker", "Tapfolio"],
-  verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
-    other: {
-      "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || "",
+import { resolvePublicOgImageUrl, getSeoMeta } from "@/lib/seo-service";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const ogImageUrl = await resolvePublicOgImageUrl("/");
+  const rootMeta = await getSeoMeta("/").catch(() => null);
+  const title = rootMeta?.title || "Tapfolio | Smart NFC Professional Profiles & Digital Cards";
+  const description =
+    rootMeta?.description ||
+    "Redefine your networking with Tapfolio. Share interactive profiles instantly via smart NFC cards, track analytics, and build professional connections.";
+  const ogTitle = rootMeta?.ogTitle || title;
+  const ogDescription = rootMeta?.ogDescription || description;
+
+  return {
+    metadataBase: new URL("https://www.tapfolio.me"),
+    title,
+    description,
+    keywords: ["NFC profile", "tap portfolio", "digital business card", "networking tracker", "Tapfolio"],
+    verification: {
+      google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
+      other: {
+        "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || "",
+      },
     },
-  },
-  alternates: {
-    canonical: "https://www.tapfolio.me",
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-  openGraph: {
-    type: "website",
-    url: "https://www.tapfolio.me",
-    title: "Tapfolio | Smart NFC Professional Profiles & Digital Cards",
-    description: "Redefine your networking with Tapfolio. Share interactive profiles instantly via smart NFC cards, track analytics, and build professional connections.",
-    images: [
-      {
-        url: "https://www.tapfolio.me/og/home.png",
-        width: 1200,
-        height: 630,
-        alt: "Tapfolio Homepage",
-      }
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Tapfolio | Smart NFC Professional Profiles & Digital Cards",
-    description: "Redefine your networking with Tapfolio. Share interactive profiles instantly via smart NFC cards, track analytics, and build professional connections.",
-    images: ["https://www.tapfolio.me/og/home.png"],
-  }
-};
+    alternates: {
+      canonical: "https://www.tapfolio.me",
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+    openGraph: {
+      type: "website",
+      url: "https://www.tapfolio.me",
+      title: ogTitle,
+      description: ogDescription,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: "Tapfolio",
+        }
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: ogTitle,
+      description: ogDescription,
+      images: [ogImageUrl],
+    }
+  };
+}
 
 const orgJsonLd = {
   "@type": "Organization",

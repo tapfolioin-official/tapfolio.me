@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Tapfolio",
       images: [
         {
-          url: "https://tapfolio.me/assets/og-image.png",
+          url: "https://www.tapfolio.me/og/home.png",
           width: 1200,
           height: 630,
           alt: feature.title,
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: "summary_large_image",
       title: `${feature.title} - Smart NFC Feature | Tapfolio`,
       description: feature.definition,
-      images: ["https://tapfolio.me/assets/og-image.png"],
+      images: ["https://www.tapfolio.me/og/home.png"],
     },
   };
 }

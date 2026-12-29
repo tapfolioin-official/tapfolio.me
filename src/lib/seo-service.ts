@@ -1,3 +1,23 @@
+import prisma from '@/lib/db';
+
+const SEO_META_CONFIG_KEY = 'SEO_META_CONFIG';
+export const DEFAULT_OG_IMAGE = 'https://www.tapfolio.me/og/home.png';
+
+export const PRESET_SEO_PATHS = [
+  { path: '/', label: 'Default / Homepage (/)' },
+  { path: '/login', label: 'Login (/login)' },
+  { path: '/register', label: 'Register (/register)' },
+  { path: '/about', label: 'About (/about)' },
+  { path: '/pricing', label: 'Pricing (/pricing)' },
+  { path: '/features', label: 'Features (/features)' },
+  { path: '/contact', label: 'Contact (/contact)' },
+  { path: '/careers', label: 'Careers (/careers)' },
+  { path: '/team', label: 'Team (/team)' },
+  { path: '/founders', label: 'Founders (/founders)' },
+  { path: '/privacy', label: 'Privacy (/privacy)' },
+  { path: '/terms', label: 'Terms (/terms)' },
+];
+
 export interface SeoMeta {
   path: string;
   title: string;
@@ -44,7 +64,7 @@ let inMemorySeoMeta: Record<string, SeoMeta> = {
     canonicalUrl: 'https://tapfolio.me/',
     ogTitle: 'Tapfolio — The Future of Professional Networking',
     ogDescription: 'Instant smart digital cards, rich portfolios, and contactless networking powered by NFC.',
-    ogImage: 'https://tapfolio.me/og-image.png',
+    ogImage: 'https://www.tapfolio.me/og/home.png',
     robots: 'index, follow, max-snippet:-1, max-image-preview:large',
     isIndexed: true,
     keywords: ['digital business card', 'smart nfc card', 'portfolio website builder', 'tap to connect', 'tapfolio'],
@@ -54,10 +74,10 @@ let inMemorySeoMeta: Record<string, SeoMeta> = {
     path: '/about',
     title: 'About Tapfolio — Our Vision for Contactless Networking',
     description: 'Learn how Tapfolio is revolutionizing the way professionals, creators, and modern teams exchange contact information.',
-    canonicalUrl: 'https://tapfolio.me/about',
+    canonicalUrl: 'https://www.tapfolio.me/about',
     ogTitle: 'About Tapfolio — Revolutionizing Modern Networking',
     ogDescription: 'Our story, team, and hardware innovation.',
-    ogImage: 'https://tapfolio.me/og-about.png',
+    ogImage: 'https://www.tapfolio.me/og/about.png',
     robots: 'index, follow',
     isIndexed: true,
     keywords: ['about tapfolio', 'contactless business card company'],
@@ -67,10 +87,10 @@ let inMemorySeoMeta: Record<string, SeoMeta> = {
     path: '/careers',
     title: 'Careers at Tapfolio — Build the Next-Gen Networking Operating System',
     description: 'Join our high-impact engineering, product, and growth teams at Tapfolio. Explore open positions in Kochi, hybrid and remote.',
-    canonicalUrl: 'https://tapfolio.me/careers',
+    canonicalUrl: 'https://www.tapfolio.me/careers',
     ogTitle: 'Work With Us at Tapfolio',
     ogDescription: 'We are hiring visionary designers and engineers.',
-    ogImage: 'https://tapfolio.me/og-careers.png',
+    ogImage: 'https://www.tapfolio.me/og/home.png',
     robots: 'index, follow',
     isIndexed: true,
     keywords: ['tapfolio careers', 'tech jobs kochi', 'react developer jobs'],
@@ -189,15 +209,55 @@ export async function getSeoDashboardData() {
   };
 }
 
-export async function getSeoMeta(path: string) {
-  return inMemorySeoMeta[path] || {
-    path,
-    title: `Tapfolio — ${path.replace('/', '')}`,
-    description: 'Tapfolio digital business card and profile portfolio.',
-    canonicalUrl: `https://tapfolio.me${path}`,
-    ogTitle: `Tapfolio — ${path.replace('/', '')}`,
+function normalizeSeoPath(rawPath: string): string {
+  const trimmed = (rawPath || '/').trim();
+  if (!trimmed) return '/';
+  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withSlash.length > 1 ? withSlash.replace(/\/+$/, '') : withSlash;
+}
+
+async function loadPersistedSeoMetaMap(): Promise<Record<string, SeoMeta>> {
+  try {
+    const record = await prisma.monitoringConfiguration.findUnique({
+      where: { configKey: SEO_META_CONFIG_KEY },
+      select: { settings: true },
+    });
+    if (record?.settings && typeof record.settings === 'object' && !Array.isArray(record.settings)) {
+      const persisted = record.settings as unknown as Record<string, SeoMeta>;
+      return { ...inMemorySeoMeta, ...persisted };
+    }
+  } catch (err) {
+    console.warn('[SEO] Failed loading persisted SEO meta from DB, using defaults:', err);
+  }
+  return { ...inMemorySeoMeta };
+}
+
+export async function getAllSeoMeta(): Promise<Record<string, SeoMeta>> {
+  return loadPersistedSeoMetaMap();
+}
+
+export async function getSeoMeta(path: string): Promise<SeoMeta> {
+  const normalized = normalizeSeoPath(path);
+  const map = await loadPersistedSeoMetaMap();
+  if (map[normalized]) {
+    return map[normalized];
+  }
+  const fallbackOg = map['/']?.ogImage || DEFAULT_OG_IMAGE;
+  return {
+    path: normalized,
+    title:
+      normalized === '/'
+        ? 'Tapfolio | Smart NFC Professional Profiles & Digital Cards'
+        : `Tapfolio — ${normalized.replace(/^\//, '')}`,
+    description:
+      'Redefine your networking with Tapfolio. Share interactive profiles instantly via smart NFC cards, track analytics, and build professional connections.',
+    canonicalUrl: `https://www.tapfolio.me${normalized}`,
+    ogTitle:
+      normalized === '/'
+        ? 'Tapfolio | Smart NFC Professional Profiles & Digital Cards'
+        : `Tapfolio — ${normalized.replace(/^\//, '')}`,
     ogDescription: 'Contactless NFC networking and portfolio showcase.',
-    ogImage: 'https://tapfolio.me/og-image.png',
+    ogImage: fallbackOg,
     robots: 'index, follow',
     isIndexed: true,
     keywords: ['tapfolio'],
@@ -205,12 +265,78 @@ export async function getSeoMeta(path: string) {
   };
 }
 
-export async function updateSeoMeta(data: SeoMeta) {
-  inMemorySeoMeta[data.path] = {
+export async function resolvePublicOgImageUrl(path = '/'): Promise<string> {
+  const normalized = normalizeSeoPath(path);
+  const map = await loadPersistedSeoMetaMap();
+  const entry = map[normalized] || map['/'];
+  const raw = entry?.ogImage?.trim();
+  if (!raw) return DEFAULT_OG_IMAGE;
+  if (raw.startsWith('data:image/')) {
+    const targetPath = map[normalized] ? normalized : '/';
+    const stamp = entry?.updatedAt ? `&v=${encodeURIComponent(entry.updatedAt)}` : '';
+    return `https://www.tapfolio.me/api/og-image?path=${encodeURIComponent(targetPath)}${stamp}`;
+  }
+  if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    return raw;
+  }
+  if (raw.startsWith('/')) {
+    return `https://www.tapfolio.me${raw}`;
+  }
+  return DEFAULT_OG_IMAGE;
+}
+
+export async function updateSeoMeta(data: SeoMeta, updatedBy?: string) {
+  const normalized = normalizeSeoPath(data.path);
+  const nextEntry: SeoMeta = {
     ...data,
+    path: normalized,
     updatedAt: new Date().toISOString(),
   };
-  return inMemorySeoMeta[data.path];
+
+  inMemorySeoMeta[normalized] = nextEntry;
+
+  const existing = await loadPersistedSeoMetaMap();
+  const merged: Record<string, SeoMeta> = {
+    ...existing,
+    [normalized]: nextEntry,
+  };
+
+  await prisma.monitoringConfiguration.upsert({
+    where: { configKey: SEO_META_CONFIG_KEY },
+    create: {
+      configKey: SEO_META_CONFIG_KEY,
+      settings: merged as any,
+      updatedBy: updatedBy || 'admin',
+    },
+    update: {
+      settings: merged as any,
+      updatedBy: updatedBy || 'admin',
+    },
+  });
+
+  return nextEntry;
+}
+
+export async function deleteSeoMeta(path: string, updatedBy?: string) {
+  const normalized = normalizeSeoPath(path);
+  const existing = await loadPersistedSeoMetaMap();
+  delete existing[normalized];
+  delete inMemorySeoMeta[normalized];
+
+  await prisma.monitoringConfiguration.upsert({
+    where: { configKey: SEO_META_CONFIG_KEY },
+    create: {
+      configKey: SEO_META_CONFIG_KEY,
+      settings: existing as any,
+      updatedBy: updatedBy || 'admin',
+    },
+    update: {
+      settings: existing as any,
+      updatedBy: updatedBy || 'admin',
+    },
+  });
+
+  return true;
 }
 
 export async function getAllRedirects() {
