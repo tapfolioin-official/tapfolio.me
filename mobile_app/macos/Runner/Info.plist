@@ -28,5 +28,30 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>GIDClientID</key>
+	<string>533947683458-f16dl0kle0is987gqoqum4255pqerhta.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>533947683458-3tn9eggu70uob8pv4g1kj7kj4j3rjilk.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>me.tapfolio.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tapfolio</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.533947683458-f16dl0kle0is987gqoqum4255pqerhta</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

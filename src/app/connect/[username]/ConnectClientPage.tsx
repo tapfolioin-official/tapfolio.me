@@ -711,14 +711,17 @@ export default function ConnectClientPage({
           </div>
         );
 
-      case 'resume':
+      case 'resume': {
         const targetResume = profile.resumeUrl || activeProfileData?.resumeUrl || '';
         if (!targetResume) return null;
+        const resumeHref = targetResume.startsWith('data:')
+          ? `/api/resume/${encodeURIComponent(username)}`
+          : targetResume;
 
         return (
           <div className={styles.accordionRow} key="resume">
             <a
-              href={targetResume}
+              href={resumeHref}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-between w-full p-4 font-semibold text-sm hover:bg-gray-50/5 transition-colors no-underline text-[var(--theme-text,#111827)]"
@@ -735,9 +738,13 @@ export default function ConnectClientPage({
             </a>
           </div>
         );
+      }
 
-      case 'portfolio':
+      case 'portfolio': {
         const targetResumeUrl = profile.resumeUrl || activeProfileData?.resumeUrl || '';
+        const resumeLinkHref = targetResumeUrl.startsWith('data:')
+          ? `/api/resume/${encodeURIComponent(username)}`
+          : targetResumeUrl;
         const targetPortfolio = profile.portfolioUrl || activeProfileData?.portfolioUrl || '';
         const isStaticTemplate = username === 'abhinand' || username === 'nibras';
         const finalPortfolioUrl = targetPortfolio || (isStaticTemplate ? `/portfolio/${username}` : '');
@@ -751,7 +758,7 @@ export default function ConnectClientPage({
             {!hasResumeInOrder && targetResumeUrl && (
               <div className={styles.accordionRow} key="resume-above-portfolio">
                 <a
-                  href={targetResumeUrl}
+                  href={resumeLinkHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-between w-full p-4 font-semibold text-sm hover:bg-gray-50/5 transition-colors no-underline text-[var(--theme-text,#111827)]"
@@ -785,6 +792,7 @@ export default function ConnectClientPage({
             )}
           </React.Fragment>
         );
+      }
 
       case 'projects':
         const projects = activeProfileData?.projects || [];

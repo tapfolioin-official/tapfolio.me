@@ -1656,7 +1656,30 @@ export default function Dashboard() {
                             </div>
                             {resumeUrl && (
                               <div className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-gray-200 rounded-lg text-gray-700 font-medium">
-                                <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline flex items-center gap-1.5 truncate">
+                                <a
+                                  href={resumeUrl.startsWith('data:') ? '#' : resumeUrl}
+                                  target={resumeUrl.startsWith('data:') ? undefined : '_blank'}
+                                  rel={resumeUrl.startsWith('data:') ? undefined : 'noopener noreferrer'}
+                                  onClick={(e) => {
+                                    if (!resumeUrl.startsWith('data:')) return;
+                                    e.preventDefault();
+                                    try {
+                                      const match = resumeUrl.match(/^data:([^;,]+)?(;base64)?,([\s\S]*)$/);
+                                      if (!match) return;
+                                      const mimeType = match[1] || 'application/octet-stream';
+                                      const isBase64 = Boolean(match[2]);
+                                      const bytes = isBase64
+                                        ? Uint8Array.from(atob(match[3]), (c) => c.charCodeAt(0))
+                                        : new TextEncoder().encode(decodeURIComponent(match[3]));
+                                      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+                                      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+                                      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                                    } catch (err) {
+                                      console.error('Failed to open resume preview:', err);
+                                    }
+                                  }}
+                                  className="text-blue-600 hover:underline flex items-center gap-1.5 truncate"
+                                >
                                   <span>📄 View Uploaded Resume</span>
                                 </a>
                                 <button type="button" onClick={() => setResumeUrl('')} className="text-red-500 hover:text-red-700 text-xs font-semibold ml-2">

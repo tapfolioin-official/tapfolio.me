@@ -50,7 +50,8 @@ export const POST = withTransactionSecurity(async (request: Request) => {
 
     if (cloudName) {
       try {
-        const cloudinaryUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+        const resourceType = mimeType.startsWith('image/') ? 'image' : 'auto';
+        const cloudinaryUrl = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
         const uploadForm = new FormData();
         uploadForm.append('file', dataUrl);
         uploadForm.append('upload_preset', uploadPreset);

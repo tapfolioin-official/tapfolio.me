@@ -11,7 +11,7 @@ class AppConfig {
 
   /// Returns platform-specific Google Sign-In client ID if needed by platform
   static String? get googleClientId {
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isMacOS) {
       return iosClientId;
     }
     return null;
