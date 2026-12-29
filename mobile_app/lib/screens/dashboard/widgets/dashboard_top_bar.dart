@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../core/design_system/design_system.dart';
 
 class DashboardTopBar extends StatelessWidget {
   final int unreadNotifications;
@@ -16,56 +16,58 @@ class DashboardTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final bg = TfColors.background(context);
+    final textColor = TfColors.textPrimary(context);
+    final border = TfColors.border(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.only(left: TfSpacing.lg, right: TfSpacing.sm),
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(bottom: BorderSide(color: border, width: 1)),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // ── Brand Logo & Text ─────────────────────────────────────────────
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0052FF),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0052FF).withValues(alpha: 0.30),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: 26,
+                  height: 26,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: TfColors.primary,
+                      borderRadius: BorderRadius.circular(7),
                     ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'T',
-                  style: GoogleFonts.outfit(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    child: Text(
+                      'T',
+                      style: TfTypography.titleSm(Colors.white).copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Text(
-                'tapfolio',
-                style: GoogleFonts.outfit(
-                  color: textColor,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+                'Tapfolio',
+                style: TfTypography.titleMd(textColor).copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
                 ),
               ),
             ],
           ),
-
-          // ── Notification Action on Top Right ──────────────────────────────
           Semantics(
             label: 'Notifications',
             button: true,
@@ -74,39 +76,38 @@ class DashboardTopBar extends StatelessWidget {
                 HapticFeedback.lightImpact();
                 onNotificationTap();
               },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      Icons.notifications_none_rounded,
-                      color: textColor,
-                      size: 26,
-                    ),
-                    if (unreadNotifications > 0)
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0052FF),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isLight
-                                  ? Colors.white
-                                  : const Color(0xFF0A0A0F),
-                              width: 1.5,
+              borderRadius: TfRadius.mdAll,
+              child: SizedBox(
+                width: TfSize.touchTarget,
+                height: TfSize.touchTarget,
+                child: Center(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        Icons.notifications_none_rounded,
+                        color: textColor,
+                        size: TfIconSize.lg,
+                      ),
+                      if (unreadNotifications > 0)
+                        Positioned(
+                          right: 1,
+                          top: 1,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: TfColors.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: bg,
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

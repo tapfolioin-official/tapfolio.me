@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/profile.dart';
+import '../core/design_system/design_system.dart';
+import '../core/motion/app_motion.dart';
 import '../models/card_item.dart';
 import '../core/storage/local_storage.dart';
 import '../core/utils/image_helper.dart';
@@ -31,13 +33,10 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
   String? _activatingCardId;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
-  Color get _subtitleColor =>
-      _isLight ? const Color(0xFF64748B) : Colors.white60;
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF13131F);
-  Color get _borderColor => _isLight
-      ? const Color(0xFFE2E8F0)
-      : Colors.white.withValues(alpha: 0.08);
+  Color get _textColor => TfColors.textPrimary(context);
+  Color get _subtitleColor => TfColors.textSecondary(context);
+  Color get _cardBg => TfColors.background(context);
+  Color get _borderColor => TfColors.border(context);
 
   @override
   void initState() {
@@ -166,18 +165,18 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Delete "${card.title}"?',
-          style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold),
         ),
         content: Text(
           card.isActive
               ? 'This is currently your Active Card. Deleting it will automatically switch your active card to your default card.'
               : 'Are you sure you want to permanently delete this digital card?',
-          style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13),
+          style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _subtitleColor)),
+            child: Text('Cancel', style: GoogleFonts.inter(color: _subtitleColor)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -185,7 +184,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
               backgroundColor: Colors.redAccent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: Text('Delete', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -267,7 +266,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
 
     final themes = [
       {'name': 'Royal Blue', 'color': '0xFF0052FF'},
-      {'name': 'Indigo', 'color': '0xFF6366F1'},
+      {'name': 'Indigo', 'color': '0xFF0052FF'},
       {'name': 'Emerald', 'color': '0xFF10B981'},
       {'name': 'Purple', 'color': '0xFF8B5CF6'},
       {'name': 'Amber', 'color': '0xFFF59E0B'},
@@ -302,7 +301,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                       children: [
                         Text(
                           isEditing ? 'Edit Card' : 'Create New Card',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _textColor,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -319,7 +318,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     // Card Title
                     Text(
                       'Card Title',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -328,13 +327,13 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     const SizedBox(height: 6),
                     TextField(
                       controller: titleCtrl,
-                      style: GoogleFonts.outfit(color: _textColor),
+                      style: GoogleFonts.inter(color: _textColor),
                       decoration: InputDecoration(
                         hintText: 'e.g. Import & Export Business, Consultant',
-                        hintStyle: GoogleFonts.outfit(color: _subtitleColor),
+                        hintStyle: GoogleFonts.inter(color: _subtitleColor),
                         filled: true,
                         fillColor: _isLight
-                            ? const Color(0xFFF8FAFC)
+                            ? const Color(0xFFF6F7F9)
                             : Colors.white.withValues(alpha: 0.05),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -348,7 +347,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     // Designation / Role
                     Text(
                       'Designation / Role',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -357,13 +356,13 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     const SizedBox(height: 6),
                     TextField(
                       controller: desigCtrl,
-                      style: GoogleFonts.outfit(color: _textColor),
+                      style: GoogleFonts.inter(color: _textColor),
                       decoration: InputDecoration(
                         hintText: 'e.g. Lead Product Architect, Founder',
-                        hintStyle: GoogleFonts.outfit(color: _subtitleColor),
+                        hintStyle: GoogleFonts.inter(color: _subtitleColor),
                         filled: true,
                         fillColor: _isLight
-                            ? const Color(0xFFF8FAFC)
+                            ? const Color(0xFFF6F7F9)
                             : Colors.white.withValues(alpha: 0.05),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -377,7 +376,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     // Short Bio
                     Text(
                       'Short Bio',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -387,13 +386,13 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     TextField(
                       controller: bioCtrl,
                       maxLines: 2,
-                      style: GoogleFonts.outfit(color: _textColor),
+                      style: GoogleFonts.inter(color: _textColor),
                       decoration: InputDecoration(
                         hintText: 'e.g. Global trade solutions & logistics partnerships.',
-                        hintStyle: GoogleFonts.outfit(color: _subtitleColor),
+                        hintStyle: GoogleFonts.inter(color: _subtitleColor),
                         filled: true,
                         fillColor: _isLight
-                            ? const Color(0xFFF8FAFC)
+                            ? const Color(0xFFF6F7F9)
                             : Colors.white.withValues(alpha: 0.05),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -407,7 +406,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     // Skills / Tags
                     Text(
                       'Skills & Specializations',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -419,13 +418,13 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                         Expanded(
                           child: TextField(
                             controller: skillCtrl,
-                            style: GoogleFonts.outfit(color: _textColor),
+                            style: GoogleFonts.inter(color: _textColor),
                             decoration: InputDecoration(
                               hintText: 'Add a skill (e.g. Export, SaaS)',
-                              hintStyle: GoogleFonts.outfit(color: _subtitleColor),
+                              hintStyle: GoogleFonts.inter(color: _subtitleColor),
                               filled: true,
                               fillColor: _isLight
-                                  ? const Color(0xFFF8FAFC)
+                                  ? const Color(0xFFF6F7F9)
                                   : Colors.white.withValues(alpha: 0.05),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -465,7 +464,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                         runSpacing: 6,
                         children: skillsList.map((skill) {
                           return Chip(
-                            label: Text(skill, style: GoogleFonts.outfit(fontSize: 12)),
+                            label: Text(skill, style: GoogleFonts.inter(fontSize: 12)),
                             deleteIcon: const Icon(Icons.close, size: 14),
                             onDeleted: () {
                               setModalState(() {
@@ -482,7 +481,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                     // Theme Color Palette
                     Text(
                       'Card Theme Accent',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -536,7 +535,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                           children: [
                             Text(
                               'Collect Leads on Tap',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _textColor,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -544,7 +543,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                             ),
                             Text(
                               'Prompt visitors for contact details',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _subtitleColor,
                                 fontSize: 11.5,
                               ),
@@ -626,7 +625,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                         ),
                         child: Text(
                           isEditing ? 'Save Changes' : 'Create Card',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -660,7 +659,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor:
-          _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F),
+          _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       body: SafeArea(
         child: Column(
           children: [
@@ -706,7 +705,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                   // Center Title
                   Text(
                     'Manage Cards',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _textColor,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -745,7 +744,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Switch active card, customize themes, and share digital identities.',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _subtitleColor,
                     fontSize: 13,
                   ),
@@ -762,18 +761,25 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                       child: CircularProgressIndicator(color: Color(0xFF0052FF)),
                     )
                   : SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
+                      physics: const ClampingScrollPhysics(),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 20, vertical: 6),
                       child: Column(
                         children: [
-                          for (final card in _cards) ...[
-                            _buildCardTile(card),
-                            const SizedBox(height: 16),
+                          for (int i = 0; i < _cards.length; i++) ...[
+                            TfStaggeredReveal(
+                              index: i,
+                              child: _buildCardTile(_cards[i]),
+                            ),
+                            const SizedBox(height: 14),
+                            if (_cards[i].isActive) ...[
+                              _buildAddNewCardPillButton(),
+                              const SizedBox(height: 16),
+                            ],
                           ],
 
-                          // ── Create New Card Dashed Button ──────────────────
-                          _buildCreateNewCardDashedButton(),
+                          if (!_cards.any((c) => c.isActive))
+                            _buildCreateNewCardDashedButton(),
 
                           const SizedBox(height: 36),
                         ],
@@ -849,7 +855,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                               card.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: Colors.white,
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -878,7 +884,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                                 const SizedBox(width: 4),
                                 Text(
                                   'ACTIVE',
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     color: Colors.white,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
@@ -895,7 +901,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                         card.designation,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: Colors.white.withValues(alpha: 0.85),
                           fontSize: 12.5,
                         ),
@@ -914,7 +920,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                               const SizedBox(width: 4),
                               Text(
                                 _formatTimeAgo(card.updatedAt),
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   color: Colors.white60,
                                   fontSize: 11,
                                 ),
@@ -930,7 +936,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                               ),
                               child: Text(
                                 'DEFAULT ✓',
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   color: Colors.white70,
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
@@ -971,7 +977,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                           const SizedBox(width: 5),
                           Text(
                             'Edit',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: Colors.white,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -1003,7 +1009,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                           const SizedBox(width: 5),
                           Text(
                             'Share',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: themeAccent,
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
@@ -1064,7 +1070,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                             card.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: _textColor,
                               fontSize: 15.5,
                               fontWeight: FontWeight.bold,
@@ -1081,7 +1087,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                             ),
                             child: Text(
                               'DEFAULT',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: const Color(0xFF0052FF),
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
@@ -1096,7 +1102,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                       card.designation,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _subtitleColor,
                         fontSize: 12.5,
                       ),
@@ -1112,7 +1118,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                         const SizedBox(width: 4),
                         Text(
                           _formatTimeAgo(card.updatedAt),
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _subtitleColor,
                             fontSize: 11,
                           ),
@@ -1153,7 +1159,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                           )
                         : Text(
                             'Set Active',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: Colors.white,
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
@@ -1185,7 +1191,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
                         const SizedBox(width: 5),
                         Text(
                           'Share',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _textColor,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -1242,7 +1248,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
             children: [
               Icon(Icons.edit_outlined, size: 16, color: _textColor),
               const SizedBox(width: 8),
-              Text('Edit Card', style: GoogleFonts.outfit(color: _textColor, fontSize: 13)),
+              Text('Edit Card', style: GoogleFonts.inter(color: _textColor, fontSize: 13)),
             ],
           ),
         ),
@@ -1252,7 +1258,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
             children: [
               Icon(Icons.copy_rounded, size: 16, color: _textColor),
               const SizedBox(width: 8),
-              Text('Duplicate', style: GoogleFonts.outfit(color: _textColor, fontSize: 13)),
+              Text('Duplicate', style: GoogleFonts.inter(color: _textColor, fontSize: 13)),
             ],
           ),
         ),
@@ -1263,7 +1269,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
               children: [
                 const Icon(Icons.star_outline_rounded, size: 16, color: Color(0xFF0052FF)),
                 const SizedBox(width: 8),
-                Text('Set as Default', style: GoogleFonts.outfit(color: _textColor, fontSize: 13)),
+                Text('Set as Default', style: GoogleFonts.inter(color: _textColor, fontSize: 13)),
               ],
             ),
           ),
@@ -1273,7 +1279,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
             children: [
               const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.redAccent),
               const SizedBox(width: 8),
-              Text('Delete Card', style: GoogleFonts.outfit(color: Colors.redAccent, fontSize: 13)),
+              Text('Delete Card', style: GoogleFonts.inter(color: Colors.redAccent, fontSize: 13)),
             ],
           ),
         ),
@@ -1282,6 +1288,42 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
   }
 
   // ── Create New Card Dashed Button ─────────────────────────────────────────
+
+  Widget _buildAddNewCardPillButton() {
+    return TfPressable(
+      pressedScale: TfMotionMetrics.pressScaleButton,
+      onTap: () => _showCardEditorModal(),
+      child: Container(
+        width: double.infinity,
+        height: 48,
+        decoration: BoxDecoration(
+          color: _isLight
+              ? const Color(0xFFEEF3FF)
+              : const Color(0xFF0052FF).withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFF0052FF).withValues(alpha: 0.22),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.add_rounded, color: Color(0xFF0052FF), size: 20),
+            const SizedBox(width: 6),
+            Text(
+              'Add New Card',
+              style: GoogleFonts.inter(
+                color: const Color(0xFF0052FF),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildCreateNewCardDashedButton() {
     return GestureDetector(
@@ -1322,7 +1364,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
             const SizedBox(height: 8),
             Text(
               'Create New Card',
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: const Color(0xFF0052FF),
                 fontSize: 14.5,
                 fontWeight: FontWeight.bold,
@@ -1331,7 +1373,7 @@ class _ManageCardsScreenState extends State<ManageCardsScreen> {
             const SizedBox(height: 2),
             Text(
               'Design a new persona, role or business card',
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: _subtitleColor,
                 fontSize: 11.5,
               ),

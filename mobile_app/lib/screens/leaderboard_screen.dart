@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/profile.dart';
+import '../core/design_system/design_system.dart';
+import '../core/motion/app_motion.dart';
 import '../core/utils/image_helper.dart';
 import '../services/api_service.dart';
 import 'profile_view_screen.dart';
@@ -27,12 +29,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   static const int _initialListLimit = 10;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF131622);
-  Color get _cardBorder => _isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E2235);
-  Color get _searchBg => _isLight ? Colors.white : const Color(0xFF131622);
-  Color get _badgeBg => _isLight ? const Color(0xFFFEF3C7) : const Color(0xFF78350F).withValues(alpha: 0.35);
+  Color get _textColor => TfColors.textPrimary(context);
+  Color get _subtitleColor => TfColors.textSecondary(context);
+  Color get _cardBg => TfColors.background(context);
+  Color get _cardBorder => TfColors.border(context);
+  Color get _searchBg => TfColors.surfaceSecondary(context);
+  Color get _badgeBg => TfColors.warningSubtle(context);
 
   @override
   void initState() {
@@ -118,7 +120,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _isLight ? Colors.white : const Color(0xFF131622),
+      backgroundColor: _isLight ? Colors.white : const Color(0xFF14171E),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -136,7 +138,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     children: [
                       Text(
                         'About Leaderboard',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                           color: _textColor,
@@ -152,7 +154,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   const SizedBox(height: 12),
                   Text(
                     'The Tapfolio Leaderboard ranks premium creators and verified professionals based on diamond points and profile interactions.',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       fontSize: 14,
                       color: _subtitleColor,
                       height: 1.5,
@@ -161,7 +163,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   const SizedBox(height: 16),
                   _buildInfoRow(
                     Icons.diamond_outlined,
-                    const Color(0xFF6366F1),
+                    const Color(0xFF0052FF),
                     'Diamond Points',
                     'Earn points through verified profile interactions, card shares, and networking activity.',
                   ),
@@ -208,7 +210,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: _textColor,
@@ -217,7 +219,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               const SizedBox(height: 2),
               Text(
                 description,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   color: _subtitleColor,
                 ),
@@ -233,7 +235,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _isLight ? Colors.white : const Color(0xFF131622),
+      backgroundColor: _isLight ? Colors.white : const Color(0xFF14171E),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -253,7 +255,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       children: [
                         Text(
                           'Filter Leaderboard',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: _textColor,
@@ -271,7 +273,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           },
                           child: Text(
                             'Reset',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: const Color(0xFF0052FF),
                               fontWeight: FontWeight.w600,
                             ),
@@ -282,7 +284,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Sort by',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: _textColor,
@@ -303,7 +305,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             }
                           },
                           selectedColor: const Color(0xFF0052FF).withValues(alpha: 0.15),
-                          labelStyle: GoogleFonts.outfit(
+                          labelStyle: GoogleFonts.inter(
                             color: isSelected ? const Color(0xFF0052FF) : _textColor,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           ),
@@ -313,7 +315,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Category',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: _textColor,
@@ -334,7 +336,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             }
                           },
                           selectedColor: const Color(0xFF0052FF).withValues(alpha: 0.15),
-                          labelStyle: GoogleFonts.outfit(
+                          labelStyle: GoogleFonts.inter(
                             color: isSelected ? const Color(0xFF0052FF) : _textColor,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           ),
@@ -356,7 +358,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         onPressed: () => Navigator.pop(context),
                         child: Text(
                           'Apply Filters',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: Colors.white,
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -398,16 +400,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         : remainingRanks.take(_initialListLimit).toList();
 
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF070913),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _fetchLeaderboard,
-          color: const Color(0xFF0052FF),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
+        child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,17 +422,17 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         children: [
                           Text(
                             'Tapfolio Leaderboard',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: _textColor,
                               fontSize: 26,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: -0.5,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Discover elite creators and professionals. All premium accounts are ranked by diamonds.',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: _subtitleColor,
                               fontSize: 13.5,
                               height: 1.35,
@@ -470,10 +467,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         child: TextField(
                           controller: _searchController,
                           onChanged: (val) => setState(() => _searchQuery = val),
-                          style: GoogleFonts.outfit(fontSize: 13.5, color: _textColor),
+                          style: GoogleFonts.inter(fontSize: 13.5, color: _textColor),
                           decoration: InputDecoration(
                             hintText: 'Search by name, username or category',
-                            hintStyle: GoogleFonts.outfit(
+                            hintStyle: GoogleFonts.inter(
                               fontSize: 13,
                               color: _subtitleColor.withValues(alpha: 0.7),
                             ),
@@ -535,7 +532,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             const SizedBox(width: 8),
                             Text(
                               'Filters',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                                 color: _textColor,
@@ -553,32 +550,32 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 // ── 3. Sort By & Category Chips ─────────────────────────────
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
+                  physics: const ClampingScrollPhysics(),
                   child: Row(
                     children: [
                       // Sort by dropdown pill
                       PopupMenuButton<String>(
                         onSelected: (val) => setState(() => _sortBy = val),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        color: _isLight ? Colors.white : const Color(0xFF131622),
+                        color: _isLight ? Colors.white : const Color(0xFF14171E),
                         itemBuilder: (context) => [
                           PopupMenuItem(
                             value: 'Rank',
-                            child: Text('Rank', style: GoogleFonts.outfit(color: _textColor)),
+                            child: Text('Rank', style: GoogleFonts.inter(color: _textColor)),
                           ),
                           PopupMenuItem(
                             value: 'Points',
-                            child: Text('Points', style: GoogleFonts.outfit(color: _textColor)),
+                            child: Text('Points', style: GoogleFonts.inter(color: _textColor)),
                           ),
                           PopupMenuItem(
                             value: 'Taps',
-                            child: Text('Taps', style: GoogleFonts.outfit(color: _textColor)),
+                            child: Text('Taps', style: GoogleFonts.inter(color: _textColor)),
                           ),
                         ],
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(
-                            color: _isLight ? Colors.white : const Color(0xFF131622),
+                            color: _isLight ? Colors.white : const Color(0xFF14171E),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: _cardBorder),
                           ),
@@ -587,14 +584,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             children: [
                               Text(
                                 'Sort by  ',
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   fontSize: 12.5,
                                   color: _subtitleColor,
                                 ),
                               ),
                               Text(
                                 _sortBy,
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
                                   color: _textColor,
@@ -612,7 +609,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       Container(
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
-                          color: _isLight ? const Color(0xFFEEF2F6) : const Color(0xFF131622),
+                          color: _isLight ? const Color(0xFFE9EFF8) : const Color(0xFF14171E),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: _cardBorder),
                         ),
@@ -626,7 +623,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? (_isLight ? Colors.white : const Color(0xFF1E2235))
+                                      ? (_isLight ? Colors.white : const Color(0xFF232833))
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(9),
                                   boxShadow: isSelected
@@ -641,7 +638,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                 ),
                                 child: Text(
                                   cat,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12.5,
                                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                     color: isSelected
@@ -676,7 +673,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         children: [
                           const Icon(Icons.error_outline_rounded, size: 48, color: Colors.redAccent),
                           const SizedBox(height: 12),
-                          Text(_error!, style: GoogleFonts.outfit(color: Colors.redAccent, fontSize: 14)),
+                          Text(_error!, style: GoogleFonts.inter(color: Colors.redAccent, fontSize: 14)),
                           const SizedBox(height: 8),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
@@ -684,7 +681,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: _fetchLeaderboard,
-                            child: Text('Retry', style: GoogleFonts.outfit(color: Colors.white)),
+                            child: Text('Retry', style: GoogleFonts.inter(color: Colors.white)),
                           ),
                         ],
                       ),
@@ -705,7 +702,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         const SizedBox(height: 16),
                         Text(
                           'No Profiles Found',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _textColor,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -716,7 +713,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           _searchQuery.isNotEmpty
                               ? 'No creators match "$_searchQuery". Try another keyword.'
                               : 'No profiles found in this category.',
-                          style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13),
+                          style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -735,7 +732,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   ...List.generate(displayedRemaining.length, (index) {
                     final profile = displayedRemaining[index];
                     final rankNumber = 4 + index;
-                    return _buildRankListCard(profile, rankNumber);
+                    return TfStaggeredReveal(
+                      index: index.clamp(0, 6),
+                      child: _buildRankListCard(profile, rankNumber),
+                    );
                   }),
 
                   // ── Load More Button ──────────────────────────────────────
@@ -762,7 +762,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             children: [
                               Text(
                                 _showAllRanks ? 'Show Less' : 'Load More',
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   color: const Color(0xFF0052FF),
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
@@ -788,7 +788,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               ],
             ),
           ),
-        ),
       ),
     );
   }
@@ -803,7 +802,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           child: _buildPodiumCard(
             profile: rank2,
             rank: 2,
-            badgeColor: const Color(0xFF94A3B8), // Silver
+            badgeColor: const Color(0xFF9AA1AC), // Silver
             borderColor: const Color(0xFFCBD5E1),
             isElevated: false,
           ),
@@ -842,7 +841,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       children: profiles.asMap().entries.map((entry) {
         final rank = entry.key + 1;
         final profile = entry.value;
-        final badgeColor = rank == 1 ? const Color(0xFFF59E0B) : const Color(0xFF94A3B8);
+        final badgeColor = rank == 1 ? const Color(0xFFF59E0B) : const Color(0xFF9AA1AC);
         return Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -933,7 +932,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
-                        color: _isLight ? Colors.white : const Color(0xFF131622),
+                        color: _isLight ? Colors.white : const Color(0xFF14171E),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -949,7 +948,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 // Name
                 Text(
                   profile.name,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: _textColor,
@@ -963,7 +962,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 // Username handle
                 Text(
                   '@${profile.username}',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 10.5,
                     color: _subtitleColor,
                   ),
@@ -987,7 +986,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       const SizedBox(width: 3),
                       Text(
                         'Premium',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: const Color(0xFFD97706),
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
@@ -1014,15 +1013,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       children: [
                         Text(
                           profile.diamonds,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF6366F1),
+                            color: const Color(0xFF0052FF),
                           ),
                         ),
                         Text(
                           'Points',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontSize: 9.5,
                             color: _subtitleColor,
                           ),
@@ -1042,7 +1041,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       children: [
                         Text(
                           '${profile.tapCount}',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: _isLight ? const Color(0xFF0F766E) : Colors.tealAccent,
@@ -1050,7 +1049,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         ),
                         Text(
                           'Taps',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontSize: 9.5,
                             color: _subtitleColor,
                           ),
@@ -1073,7 +1072,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 color: badgeColor,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: _isLight ? Colors.white : const Color(0xFF070913),
+                  color: _isLight ? Colors.white : const Color(0xFF0C0E12),
                   width: 2.5,
                 ),
                 boxShadow: [
@@ -1087,7 +1086,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               alignment: Alignment.center,
               child: Text(
                 '$rank',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                   fontSize: 12.5,
@@ -1130,13 +1129,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: _isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1B1E2E),
+                    color: _isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1D212B),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     '$rank',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _textColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -1163,7 +1162,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           Flexible(
                             child: Text(
                               profile.name,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _textColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14.5,
@@ -1182,7 +1181,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       const SizedBox(height: 1),
                       Text(
                         '@${profile.username}',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: _subtitleColor,
                           fontSize: 12,
                         ),
@@ -1204,7 +1203,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             const SizedBox(width: 3),
                             Text(
                               'Premium',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: const Color(0xFFD97706),
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.bold,
@@ -1225,8 +1224,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       children: [
                         Text(
                           profile.diamonds,
-                          style: GoogleFonts.outfit(
-                            color: const Color(0xFF6366F1),
+                          style: GoogleFonts.inter(
+                            color: const Color(0xFF0052FF),
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1234,7 +1233,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         const SizedBox(width: 3),
                         Text(
                           'Points',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _subtitleColor,
                             fontSize: 11,
                           ),
@@ -1246,7 +1245,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       children: [
                         Text(
                           '${profile.tapCount}',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _isLight ? const Color(0xFF0F766E) : Colors.tealAccent,
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -1255,7 +1254,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         const SizedBox(width: 3),
                         Text(
                           'Taps',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _subtitleColor,
                             fontSize: 11,
                           ),

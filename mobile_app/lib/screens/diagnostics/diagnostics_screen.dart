@@ -1,11 +1,15 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/api/api_client.dart';
-import '../../core/storage/local_storage.dart';
 import '../../core/api/api_endpoints.dart';
+import '../../core/design_system/design_system.dart';
+import '../../core/motion/app_motion.dart';
+import '../../core/storage/local_storage.dart';
 
+/// DiagnosticsScreen matching the Tapfolio All-Screens design board:
+/// centered health badge, clean system info rows, and Run Diagnostics button.
 class DiagnosticsScreen extends StatefulWidget {
   const DiagnosticsScreen({super.key});
 
@@ -18,20 +22,11 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   final LocalStorage _storage = LocalStorage();
 
   bool _loading = true;
-  String _appName = 'Tapfolio';
+  String _appVersion = '1.1.0';
+  String _buildNumber = '2';
   String _packageName = 'com.tapfolio.app';
-  String _appVersion = '1.0.0';
-  String _buildNumber = '1';
-  
   bool _apiReachable = false;
-  String _serverVersion = 'Unknown';
-  String _connectionDetails = 'Testing...';
-
-  bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF1F2937) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF4B5563) : Colors.white60;
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF0F1122);
-  Color get _cardBorder => _isLight ? Colors.black12 : Colors.white.withValues(alpha: 0.06);
+  String _serverStatus = 'Checking...';
 
   @override
   void initState() {
@@ -40,40 +35,37 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   }
 
   Future<void> _runDiagnostics() async {
-    setState(() {
-      _loading = true;
-    });
+    setState(() => _loading = true);
 
     try {
       final info = await PackageInfo.fromPlatform();
-      setState(() {
-        _appName = info.appName;
-        _packageName = info.packageName;
-        _appVersion = info.version;
-        _buildNumber = info.buildNumber;
-      });
+      _appVersion = info.version;
+      _buildNumber = info.buildNumber;
+      _packageName = info.packageName;
     } catch (_) {}
 
     try {
-      final response = await _apiClient.sendRequest('GET', ApiEndpoints.version, authenticated: false);
-      if (response.statusCode == 200) {
-        _apiReachable = true;
-        _serverVersion = 'Reachable (200)';
-        _connectionDetails = 'Endpoint successfully verified!';
-      } else {
-        _apiReachable = false;
-        _serverVersion = 'Error (${response.statusCode})';
-        _connectionDetails = 'Server returned error status.';
-      }
-    } catch (e) {
+      final response = await _apiClient.sendRequest(
+        'GET',
+        ApiEndpoints.version,
+        authenticated: false,
+      );
+      _apiReachable = response.statusCode == 200;
+      _serverStatus = _apiReachable ? 'Connected (200)' : 'Error (${response.statusCode})';
+    } catch (_) {
       _apiReachable = false;
-      _serverVersion = 'Offline / Error';
-      _connectionDetails = e.toString();
+      _serverStatus = 'Offline / Unreachable';
     }
 
-    setState(() {
-      _loading = false;
-    });
+    if (mounted) setState(() => _loading = false);
+  }
+
+  String get _platformLabel {
+    if (kIsWeb) return 'Web';
+    if (Platform.isIOS) return 'iOS ${Platform.operatingSystemVersion.split(' ').first}';
+    if (Platform.isAndroid) return 'Android ${Platform.operatingSystemVersion}';
+    if (Platform.isMacOS) return 'macOS';
+    return Platform.operatingSystem;
   }
 
   String get _buildMode {
@@ -84,118 +76,138 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final token = _storage.jwtToken;
-    final tokenPreview = token != null && token.isNotEmpty
-        ? '${token.substring(0, token.length > 15 ? 15 : token.length)}...'
-        : 'None Stored';
+    final bg = TfColors.surfaceSecondary(context);
+    final textPrimary = TfColors.textPrimary(context);
+    final textSecondary = TfColors.textSecondary(context);
 
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF3F4F6) : const Color(0xFF06070D),
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: _isLight ? Colors.white : const Color(0xFF0F1122),
-        title: Text('Diagnostics Dashboard', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _textColor)),
-        iconTheme: IconThemeData(color: _textColor),
+        backgroundColor: TfColors.background(context),
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: Icon(Icons.refresh_rounded, color: _textColor),
-            onPressed: _runDiagnostics,
-          ),
-        ],
+        title: Text('Diagnostics', style: TfTypography.titleMd(textPrimary)),
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: textPrimary, size: 19),
+          onPressed: () => Navigator.pop(context),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: TfColors.border(context)),
+        ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _buildSectionHeader('Application Info'),
-                _buildDiagnosticTile('App Name', _appName, Icons.phone_android),
-                _buildDiagnosticTile('Package ID', _packageName, Icons.label_outline),
-                _buildDiagnosticTile('Version', '$_appVersion ($_buildNumber)', Icons.info_outline),
-                _buildDiagnosticTile('Build Mode', _buildMode, Icons.build_circle_outlined),
-                
-                const SizedBox(height: 16),
-                _buildSectionHeader('Environment & Network'),
-                _buildDiagnosticTile('API base URL', _apiClient.baseUrl, Icons.link_rounded),
-                _buildDiagnosticTile(
-                  'API Connection',
-                  _apiReachable ? 'CONNECTED' : 'FAILED',
-                  Icons.wifi_tethering_rounded,
-                  color: _apiReachable ? Colors.green : Colors.red,
-                ),
-                _buildDiagnosticTile('Server Version Check', _serverVersion, Icons.cloud_done_outlined),
-                _buildDiagnosticTile('Test Details', _connectionDetails, Icons.terminal_outlined),
-
-                const SizedBox(height: 16),
-                _buildSectionHeader('Authentication & Cache'),
-                _buildDiagnosticTile('JWT Exists', _storage.isAuthenticated ? 'YES' : 'NO', Icons.vpn_key_outlined),
-                _buildDiagnosticTile('Token Preview', tokenPreview, Icons.security_outlined),
-                
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: const Text('Back to Profile'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+          ? const Center(
+              child: CircularProgressIndicator(strokeWidth: 2, color: TfColors.primary),
+            )
+          : SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.all(20),
+              child: TfFadeSlide(
+                child: Column(
+                  children: [
+                    // Health summary card matching board
+                    TfElevatedCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                      child: Column(
+                        children: [
+                          _apiReachable
+                              ? const TfSuccessCheck(
+                                  size: 56,
+                                  color: TfColors.successDot,
+                                  triggerHaptic: false,
+                                )
+                              : Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: TfColors.errorSubtle(context),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: TfColors.error,
+                                    size: 30,
+                                  ),
+                                ),
+                          const SizedBox(height: 14),
+                          Text(
+                            _apiReachable ? 'All Systems Healthy' : 'Connection Issue',
+                            style: TfTypography.titleMd(textPrimary).copyWith(fontSize: 18),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _apiReachable
+                                ? 'Everything is running smoothly.'
+                                : 'Could not reach Tapfolio servers.',
+                            style: TfTypography.caption(textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+
+                    const SizedBox(height: 18),
+
+                    // Clean key/value system rows
+                    TfElevatedCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Column(
+                        children: [
+                          _kvRow(context, 'App Version', '$_appVersion+$_buildNumber'),
+                          Divider(height: 1, color: TfColors.border(context)),
+                          _kvRow(context, 'Package ID', _packageName),
+                          Divider(height: 1, color: TfColors.border(context)),
+                          _kvRow(context, 'Build Mode', _buildMode),
+                          Divider(height: 1, color: TfColors.border(context)),
+                          _kvRow(context, 'Platform', _platformLabel),
+                          Divider(height: 1, color: TfColors.border(context)),
+                          _kvRow(
+                            context,
+                            'API Status',
+                            _serverStatus,
+                            valueColor: _apiReachable ? TfColors.success : TfColors.error,
+                          ),
+                          Divider(height: 1, color: TfColors.border(context)),
+                          _kvRow(
+                            context,
+                            'Session Token',
+                            _storage.isAuthenticated ? 'Active' : 'Signed out',
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // Run Diagnostics button
+                    TfButton.secondary(
+                      label: 'Run Diagnostics',
+                      icon: Icons.refresh_rounded,
+                      expand: true,
+                      onPressed: _runDiagnostics,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _kvRow(BuildContext context, String label, String value, {Color? valueColor}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4),
-      child: Text(
-        title.toUpperCase(),
-        style: GoogleFonts.outfit(
-          color: const Color(0xFF6366F1),
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-          letterSpacing: 1.2,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDiagnosticTile(String title, String value, IconData icon, {Color? color}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _cardBorder),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, color: color ?? (_isLight ? const Color(0xFF6366F1) : Colors.white70), size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 11),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: GoogleFonts.outfit(
-                    color: color ?? _textColor,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
+          Text(label, style: TfTypography.body(TfColors.textSecondary(context))),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: TfTypography.bodyMedium(
+                valueColor ?? TfColors.textPrimary(context),
+              ).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],

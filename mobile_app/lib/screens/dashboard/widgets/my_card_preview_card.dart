@@ -1,12 +1,17 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../../../core/design_system/design_system.dart';
+import '../../../core/motion/app_motion.dart';
 import '../../../models/profile.dart';
 import '../../../models/card_item.dart';
-import '../../../models/tag.dart';
 import '../../../models/social_link.dart';
 
+/// Interactive, Apple-Wallet / Revolut-style metallic NFC identity card.
+///
+/// Supports subtle 3D tilt with moving specular sheen on drag, spring reset,
+/// gentle NFC wave pulse, and a clean management surface underneath.
 class MyCardPreviewCard extends StatefulWidget {
   final Profile profile;
   final CardItem? card;
@@ -31,13 +36,48 @@ class MyCardPreviewCard extends StatefulWidget {
   State<MyCardPreviewCard> createState() => _MyCardPreviewCardState();
 }
 
-class _MyCardPreviewCardState extends State<MyCardPreviewCard> {
+class _MyCardPreviewCardState extends State<MyCardPreviewCard>
+    with TickerProviderStateMixin {
   late bool _leadCapture;
+  late final AnimationController _tiltResetCtrl;
+  late final AnimationController _nfcPulseCtrl;
+
+  double _tiltX = 0; // -1 .. 1
+  double _tiltY = 0; // -1 .. 1
+  double _startTiltX = 0;
+  double _startTiltY = 0;
+  bool _pressed = false;
 
   @override
   void initState() {
     super.initState();
     _leadCapture = widget.card?.collectLeads ?? widget.isLeadCaptureEnabled;
+
+    _tiltResetCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    )..addListener(() {
+        final t = Curves.easeOutBack.transform(_tiltResetCtrl.value).clamp(0.0, 1.15);
+        setState(() {
+          _tiltX = _startTiltX * (1 - t);
+          _tiltY = _startTiltY * (1 - t);
+        });
+      });
+
+    _nfcPulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (TfMotionConfig.isReduced(context)) {
+      _nfcPulseCtrl.stop();
+    } else if (!_nfcPulseCtrl.isAnimating) {
+      _nfcPulseCtrl.repeat();
+    }
   }
 
   @override
@@ -51,16 +91,32 @@ class _MyCardPreviewCardState extends State<MyCardPreviewCard> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final cardBg = isLight ? Colors.white : const Color(0xFF13131F);
-    final borderColor = isLight
-        ? const Color(0xFFE2E8F0)
-        : Colors.white.withValues(alpha: 0.08);
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+  void dispose() {
+    _tiltResetCtrl.dispose();
+    _nfcPulseCtrl.dispose();
+    super.dispose();
+  }
 
+  void _onPanUpdate(DragUpdateDetails d, Size size) {
+    _tiltResetCtrl.stop();
+    setState(() {
+      _tiltX = (_tiltX + d.delta.dx / (size.width * 0.45)).clamp(-1.0, 1.0);
+      _tiltY = (_tiltY + d.delta.dy / (size.height * 0.45)).clamp(-1.0, 1.0);
+    });
+  }
+
+  void _onPanEnd([DragEndDetails? _]) {
+    _startTiltX = _tiltX;
+    _startTiltY = _tiltY;
+    _tiltResetCtrl.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final p = widget.profile;
     final card = widget.card;
+    final isLight = TfColors.isLight(context);
+    final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     final displayName = p.name.isNotEmpty
         ? p.name
@@ -70,402 +126,505 @@ class _MyCardPreviewCardState extends State<MyCardPreviewCard> {
     final cardTitle = (card?.title.isNotEmpty == true) ? card!.title : 'Personal Card';
     final role = (card?.designation.isNotEmpty == true)
         ? card!.designation
-        : (p.tagline.isNotEmpty ? p.tagline : 'Full-Stack Developer');
+        : p.tagline;
 
-    Color themeAccent;
-    try {
-      themeAccent = card != null ? Color(int.parse(card.themeColor)) : const Color(0xFF0052FF);
-    } catch (_) {
-      themeAccent = const Color(0xFF0052FF);
+    Color accentColor = TfColors.primary;
+    if (card != null && card.themeColor.isNotEmpty) {
+      try {
+        accentColor = Color(int.parse(card.themeColor));
+      } catch (_) {}
     }
 
-    // Tags
     final displayTags = (card != null && card.skills.isNotEmpty)
-        ? card.skills.asMap().entries.map((e) => Tag(id: e.key + 1, text: e.value, type: 'category')).toList()
-        : (p.tags.isNotEmpty
-            ? p.tags
-            : [
-                Tag(id: 1, text: 'Technology & IT', type: 'category'),
-                Tag(id: 2, text: 'Design & Creativity', type: 'category'),
-                Tag(id: 3, text: 'Engineering', type: 'category'),
-              ]);
+        ? card.skills
+        : p.tags.map((t) => t.text).where((t) => t.isNotEmpty).toList();
+
+    final rotateY = reducedMotion ? 0.0 : _tiltX * 0.14;
+    final rotateX = reducedMotion ? 0.0 : -_tiltY * 0.12;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          widget.onPreviewTap();
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: borderColor, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.25),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Left: Royal Blue Mini Digital Card ───────────────────────
-              Expanded(
-                flex: 44,
-                child: Container(
-                  height: 180,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        themeAccent.withValues(alpha: 0.90),
-                        themeAccent,
-                        themeAccent.withValues(alpha: 0.80),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: themeAccent.withValues(alpha: 0.35),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
+      padding: const EdgeInsets.symmetric(horizontal: TfSpacing.lg, vertical: TfSpacing.xs),
+      child: Column(
+        children: [
+          // ── Centerpiece 3D Interactive Metallic Identity Card ─────────────
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final height = width / 1.64;
+              return GestureDetector(
+                onTapDown: (_) => setState(() => _pressed = true),
+                onTapCancel: () => setState(() => _pressed = false),
+                onTapUp: (_) {
+                  setState(() => _pressed = false);
+                  HapticFeedback.lightImpact();
+                  widget.onPreviewTap();
+                },
+                onPanUpdate: (d) => _onPanUpdate(d, Size(width, height)),
+                onPanEnd: _onPanEnd,
+                child: AnimatedScale(
+                  scale: (!reducedMotion && _pressed)
+                      ? TfMotionMetrics.pressScaleCard
+                      : 1.0,
+                  duration: TfMotionConfig.resolve(context, TfMotionDurations.instant),
+                  curve: TfMotionCurves.enter,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012)
+                      ..rotateX(rotateX)
+                      ..rotateY(rotateY),
+                    child: Container(
+                      width: width,
+                      height: height,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(const Color(0xFF003ED1), accentColor, 0.45)!,
+                            accentColor,
+                            Color.lerp(accentColor, const Color(0xFF1D78FF), 0.55)!,
+                          ],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accentColor.withValues(alpha: isLight ? 0.28 : 0.36),
+                            blurRadius: 24,
+                            spreadRadius: -4,
+                            offset: const Offset(0, 12),
+                          ),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isLight ? 0.12 : 0.35),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          width: 1,
+                        ),
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Mini card header
-                      Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'T',
-                              style: GoogleFonts.outfit(
-                                color: themeAccent,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Stack(
+                          children: [
+                            // Subtle architectural diagonal light sheen driven by tilt
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: RadialGradient(
+                                      center: Alignment(0.55 - _tiltX * 0.6, -0.55 - _tiltY * 0.6),
+                                      radius: 1.05,
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.20),
+                                        accentColor.withValues(alpha: 0.10),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'tapfolio',
-                            style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ],
-                      ),
 
-                      // User name and title in mini card
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            displayName,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              height: 1.2,
+                            // Subtle curved geometric arc (refined hardware motif)
+                            Positioned(
+                              right: -55,
+                              bottom: -75,
+                              child: Container(
+                                width: 210,
+                                height: 210,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            role,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              color: Colors.white.withValues(alpha: 0.80),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                            Positioned(
+                              right: -25,
+                              bottom: -45,
+                              child: Container(
+                                width: 150,
+                                height: 150,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.06),
+                                    width: 1.2,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
 
-                      // Collect Leads toggle
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Collect leads',
-                            style: GoogleFonts.outfit(
-                              color: Colors.white.withValues(alpha: 0.90),
-                              fontSize: 10,
+                            // Bottom satin accent bar
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      accentColor.withValues(alpha: 0.35),
+                                      Colors.white.withValues(alpha: 0.65),
+                                      accentColor,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Card content
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  // Header: brand + animated NFC icon
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 24,
+                                            height: 24,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              'T',
+                                              style: TfTypography.captionMedium(accentColor).copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 9),
+                                          Text(
+                                            'TAPFOLIO',
+                                            style: TfTypography.micro(Colors.white).copyWith(
+                                              letterSpacing: 2.0,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 11.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      AnimatedBuilder(
+                                        animation: _nfcPulseCtrl,
+                                        builder: (_, _) {
+                                          final wave = reducedMotion
+                                              ? 0.85
+                                              : 0.65 + 0.35 * math.sin(_nfcPulseCtrl.value * 2 * math.pi);
+                                          return Stack(
+                                            alignment: Alignment.center,
+                                            children: [
+                                              if (!reducedMotion)
+                                                Container(
+                                                  width: 26 + (_nfcPulseCtrl.value * 14),
+                                                  height: 26 + (_nfcPulseCtrl.value * 14),
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                      color: Colors.white.withValues(
+                                                        alpha: (1 - _nfcPulseCtrl.value) * 0.25,
+                                                      ),
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                                ),
+                                              Icon(
+                                                Icons.contactless_rounded,
+                                                color: Colors.white.withValues(alpha: wave),
+                                                size: 22,
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+
+                                  // Footer: owner name, role & NFC status pill
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TfTypography.titleLg(Colors.white).copyWith(
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                      if (role.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          role,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TfTypography.caption(
+                                            Colors.white.withValues(alpha: 0.78),
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            cardTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TfTypography.micro(
+                                              Colors.white.withValues(alpha: 0.62),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withValues(alpha: 0.14),
+                                              borderRadius: TfRadius.pillAll,
+                                              border: Border.all(
+                                                color: Colors.white.withValues(alpha: 0.18),
+                                                width: 0.8,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'NFC Ready',
+                                              style: TfTypography.micro(Colors.white).copyWith(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 12),
+
+          // ── Elevated White Card Management Surface ────────────────────────
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              color: TfColors.background(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: TfColors.border(context), width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isLight ? 0.035 : 0.25),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const TfStatusBadge(label: 'Active', tone: TfStatusTone.success),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        cardTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TfTypography.captionMedium(TfColors.textSecondary(context)),
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Card options',
+                      button: true,
+                      child: InkWell(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          widget.onOptionsTap();
+                        },
+                        borderRadius: TfRadius.smAll,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.more_horiz_rounded,
+                            size: TfIconSize.md,
+                            color: TfColors.textSecondary(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (displayTags.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tag in displayTags.take(3))
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: TfColors.surfaceSecondary(context),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            tag,
+                            style: TfTypography.micro(TfColors.textSecondary(context)).copyWith(
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          Transform.scale(
-                            scale: 0.65,
-                            child: Switch(
-                              value: _leadCapture,
-                              activeThumbColor: Colors.white,
-                              activeTrackColor: const Color(0xFF60A5FA),
-                              inactiveThumbColor: Colors.white70,
-                              inactiveTrackColor: Colors.white24,
-                              onChanged: (val) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _leadCapture = val);
-                                widget.onToggleLeadCapture(val);
-                              },
+                        ),
+                      if (displayTags.length > 3)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: TfColors.primarySubtle(context),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            '+${displayTags.length - 3}',
+                            style: TfTypography.micro(TfColors.primary).copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
                     ],
                   ),
-                ),
-              ),
+                ],
 
-              const SizedBox(width: 14),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: TfColors.border(context)),
+                const SizedBox(height: 10),
 
-              // ── Right: Status, Category Tags & Social Icons ───────────────
-              Expanded(
-                flex: 56,
-                child: SizedBox(
-                  height: 180,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Top Row: Active status + Options
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          // Status chip
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: isLight ? 0.12 : 0.20),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF10B981),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'Active',
-                                  style: GoogleFonts.outfit(
-                                    color: const Color(0xFF10B981),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Three dots options
-                          InkWell(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              widget.onOptionsTap();
-                            },
-                            borderRadius: BorderRadius.circular(14),
-                            child: const Padding(
-                              padding: EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.more_horiz_rounded,
-                                color: Colors.grey,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Role Headline
-                      Text(
-                        role,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
-                          color: textColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-
-                      // Category Pills
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          for (final tag in displayTags.take(3))
-                            _buildTagPill(tag.text, isLight),
-                          if (displayTags.length > 3)
-                            _buildTagPill('+${displayTags.length - 3}', isLight),
-                        ],
-                      ),
-
-                      // Social Icon Bubbles Row
-                      Row(
+                Row(
+                  children: [
+                    Expanded(
+                      child: Row(
                         children: [
                           for (final social in p.socials.take(4))
                             Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: _buildSocialIconBubble(social, isLight),
+                              padding: const EdgeInsets.only(right: 7),
+                              child: _SocialMiniIcon(social: social),
                             ),
-                          // Plus Add Social button
                           InkWell(
                             onTap: () {
                               HapticFeedback.lightImpact();
                               widget.onAddSocialTap();
                             },
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: TfRadius.smAll,
                             child: Container(
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: isLight
-                                    ? const Color(0xFFF1F5F9)
-                                    : Colors.white.withValues(alpha: 0.08),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isLight
-                                      ? const Color(0xFFE2E8F0)
-                                      : Colors.white12,
-                                ),
+                                color: TfColors.primarySubtle(context),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               alignment: Alignment.center,
-                              child: Icon(
+                              child: const Icon(
                                 Icons.add_rounded,
                                 size: 16,
-                                color: isLight
-                                    ? const Color(0xFF475569)
-                                    : Colors.white70,
+                                color: TfColors.primary,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      'Collect leads',
+                      style: TfTypography.captionMedium(TfColors.textSecondary(context)),
+                    ),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      height: 28,
+                      child: Transform.scale(
+                        scale: 0.78,
+                        child: Switch.adaptive(
+                          value: _leadCapture,
+                          activeTrackColor: TfColors.primary,
+                          onChanged: (val) {
+                            HapticFeedback.selectionClick();
+                            setState(() => _leadCapture = val);
+                            widget.onToggleLeadCapture(val);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildTagPill(String label, bool isLight) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: isLight
-            ? const Color(0xFFF1F5F9)
-            : Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: isLight
-              ? const Color(0xFFE2E8F0)
-              : Colors.white.withValues(alpha: 0.06),
-          width: 0.8,
-        ),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.outfit(
-          color: isLight ? const Color(0xFF475569) : Colors.white70,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
+class _SocialMiniIcon extends StatelessWidget {
+  final SocialLink social;
 
-  Widget _buildSocialIconBubble(SocialLink social, bool isLight) {
-    Widget iconWidget;
+  const _SocialMiniIcon({required this.social});
 
+  @override
+  Widget build(BuildContext context) {
     final platform = social.platform.toLowerCase();
+    final isLight = TfColors.isLight(context);
+    Widget icon;
     if (platform.contains('instagram')) {
-      iconWidget = const FaIcon(
-        FontAwesomeIcons.instagram,
-        size: 13,
-        color: Color(0xFFE1306C),
-      );
+      icon = const FaIcon(FontAwesomeIcons.instagram, size: 13, color: Color(0xFFE1306C));
     } else if (platform.contains('linkedin')) {
-      iconWidget = const FaIcon(
-        FontAwesomeIcons.linkedinIn,
-        size: 13,
-        color: Color(0xFF0077B5),
-      );
+      icon = const FaIcon(FontAwesomeIcons.linkedinIn, size: 13, color: Color(0xFF0A66C2));
     } else if (platform.contains('twitter') || platform.contains('x')) {
-      iconWidget = const FaIcon(
-        FontAwesomeIcons.xTwitter,
-        size: 13,
-        color: Color(0xFF1DA1F2),
-      );
+      icon = FaIcon(FontAwesomeIcons.xTwitter, size: 12, color: TfColors.textPrimary(context));
     } else if (platform.contains('whatsapp')) {
-      iconWidget = const FaIcon(
-        FontAwesomeIcons.whatsapp,
-        size: 13,
-        color: Color(0xFF25D366),
-      );
+      icon = const FaIcon(FontAwesomeIcons.whatsapp, size: 13, color: Color(0xFF16A34A));
     } else if (platform.contains('github')) {
-      iconWidget = FaIcon(
-        FontAwesomeIcons.github,
-        size: 13,
-        color: isLight ? Colors.black87 : Colors.white,
-      );
+      icon = FaIcon(FontAwesomeIcons.github, size: 13, color: isLight ? const Color(0xFF101318) : Colors.white);
     } else {
-      iconWidget = const Icon(
-        Icons.link_rounded,
-        size: 13,
-        color: Color(0xFF0052FF),
-      );
+      icon = const Icon(Icons.link_rounded, size: 14, color: TfColors.primary);
     }
 
     return Container(
       width: 30,
       height: 30,
       decoration: BoxDecoration(
-        color: isLight
-            ? const Color(0xFFF8FAFC)
-            : Colors.white.withValues(alpha: 0.06),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isLight
-              ? const Color(0xFFE2E8F0)
-              : Colors.white.withValues(alpha: 0.08),
-        ),
+        color: TfColors.surfaceSecondary(context),
+        borderRadius: BorderRadius.circular(8),
       ),
       alignment: Alignment.center,
-      child: iconWidget,
+      child: icon,
     );
   }
 }

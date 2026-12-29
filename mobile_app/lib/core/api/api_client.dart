@@ -19,6 +19,7 @@ class ApiClient {
 
   final http.Client _client = getClient();
   final LocalStorage _storage = LocalStorage();
+  Future<void>? _inFlightHandshake;
 
   String get baseUrl {
     if (envApiUrl.isNotEmpty) {
@@ -95,6 +96,19 @@ class ApiClient {
     } else if (TransactionSecurityService.hasActiveKey) {
       return;
     }
+    if (_inFlightHandshake != null) {
+      await _inFlightHandshake;
+      return;
+    }
+    _inFlightHandshake = _performHandshake(forceHandshake: forceHandshake);
+    try {
+      await _inFlightHandshake;
+    } finally {
+      _inFlightHandshake = null;
+    }
+  }
+
+  Future<void> _performHandshake({bool forceHandshake = false}) async {
     try {
       final handshakeUrl = Uri.parse('$baseUrl${ApiEndpoints.handshake}');
       final res = await _client.get(handshakeUrl).timeout(const Duration(seconds: 8));
@@ -197,8 +211,8 @@ class ApiClient {
           }
         }
 
-        final streamedResponse = await _client.send(request).timeout(const Duration(seconds: 12));
-        response = await http.Response.fromStream(streamedResponse);
+        final streamedResponse = await _client.send(request).timeout(const Duration(seconds: 15));
+        response = await http.Response.fromStream(streamedResponse).timeout(const Duration(seconds: 15));
         break; // Success, break loop
       } catch (e) {
         lastError = e;

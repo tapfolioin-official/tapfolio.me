@@ -28,7 +28,20 @@ export const PUT = withTransactionSecurity(async (request: Request) => {
     }
     console.log('[ONBOARDING] Parsed body for userId:', tokenPayload.userId, JSON.stringify(jsonBody).slice(0, 200));
 
-    const { username, tagline, bio, avatar, socials, sharingSettings } = jsonBody;
+    const {
+      name,
+      username,
+      tagline,
+      bio,
+      location,
+      role,
+      isOnline,
+      avatar,
+      socials,
+      sharingSettings,
+      completeOnboarding,
+    } = jsonBody;
+    const shouldMarkReady = completeOnboarding !== false;
 
     const existingProfile = await prisma.profile.findUnique({
       where: { userId: tokenPayload.userId }
@@ -82,18 +95,43 @@ export const PUT = withTransactionSecurity(async (request: Request) => {
       const updatedProfile = await tx.profile.update({
         where: { userId: tokenPayload.userId },
         data: {
+          name: typeof name === 'string' && name.trim().length >= 2 ? name.trim() : undefined,
           username: updatedUsername,
           tagline: tagline !== undefined ? tagline : undefined,
           bio: bio !== undefined ? bio : undefined,
+          location: location !== undefined ? location : undefined,
+          isOnline: typeof isOnline === 'boolean' ? isOnline : undefined,
           avatar: avatar !== undefined ? avatar : undefined,
         }
       });
 
-      // 1b. Mark profile as ready in User record
-      await tx.user.update({
-        where: { id: tokenPayload.userId },
-        data: { profileReady: true }
-      });
+      if (typeof name === 'string' && name.trim().length >= 2) {
+        await tx.user.update({
+          where: { id: tokenPayload.userId },
+          data: { name: name.trim() },
+        });
+      }
+
+      if (typeof role === 'string' && role.trim().length > 0) {
+        await tx.tag.deleteMany({
+          where: { profileId: existingProfile.id, type: 'role' },
+        });
+        await tx.tag.create({
+          data: {
+            profileId: existingProfile.id,
+            text: role.trim(),
+            type: 'role',
+          },
+        });
+      }
+
+      // 1b. Mark profile as ready only when onboarding is explicitly completed
+      if (shouldMarkReady) {
+        await tx.user.update({
+          where: { id: tokenPayload.userId },
+          data: { profileReady: true }
+        });
+      }
 
       // 2. Re-create socials if provided
       if (socials && Array.isArray(socials)) {

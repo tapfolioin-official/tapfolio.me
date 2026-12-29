@@ -11,6 +11,7 @@ import '../services/push_notification_service.dart';
 import '../models/profile.dart';
 import '../features/card_export/dialog/share_card_dialog.dart';
 import '../widgets/offline_banner.dart';
+import '../core/design_system/design_system.dart';
 import '../core/widgets/liquid_glass_navigation.dart';
 
 import '../core/widget/tapfolio_widget_service.dart';
@@ -177,7 +178,7 @@ class _MainNavigationShellState extends State<MainNavigationShell>
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
+      builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFF0052FF))),
     );
 
     try {
@@ -224,8 +225,7 @@ class _MainNavigationShellState extends State<MainNavigationShell>
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final scaffoldBg = isLight ? const Color(0xFFF3F4F6) : const Color(0xFF06070D);
+    final scaffoldBg = TfColors.background(context);
     return Scaffold(
       backgroundColor: scaffoldBg,
       body: Column(
@@ -239,7 +239,7 @@ class _MainNavigationShellState extends State<MainNavigationShell>
           ),
         ],
       ),
-      extendBody: true,
+      extendBody: false,
       bottomNavigationBar: LiquidGlassNavigation(
         currentIndex: _currentIndex,
         pendingCount: _pendingCount,

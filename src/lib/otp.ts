@@ -19,3 +19,13 @@ export function generateOTP(): string {
 export function hashOTP(otp: string): string {
   return crypto.createHash('sha256').update(otp).digest('hex');
 }
+
+/**
+ * Constant-time comparison between a submitted OTP and its stored SHA-256 hash.
+ */
+export function verifyOTPHash(otp: string, storedHash: string): boolean {
+  const inputBuf = Buffer.from(hashOTP(otp), 'hex');
+  const storedBuf = Buffer.from(storedHash, 'hex');
+  if (inputBuf.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(inputBuf, storedBuf);
+}

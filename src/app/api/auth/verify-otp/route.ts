@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
-import { hashOTP } from '@/lib/otp';
+import { verifyOTPHash } from '@/lib/otp';
 import { rateLimit } from '@/lib/rate-limit';
 import { withTransactionSecurity } from '@/lib/security';
 
@@ -47,23 +47,32 @@ export const POST = withTransactionSecurity(async (request: Request) => {
       return NextResponse.json({ error: 'Verification code has expired. Please request a new one.' }, { status: 400 });
     }
 
-    // 5. Compare Hashed OTPs
-    const inputHash = hashOTP(otp.trim());
-    if (inputHash === record.otpHash) {
-      // Success: Mark verified, reset attempts
-      await prisma.emailVerification.update({
-        where: { email },
+    // 5. Constant-time OTP verification with atomic claim
+    if (verifyOTPHash(String(otp).trim(), record.otpHash)) {
+      const updated = await prisma.emailVerification.updateMany({
+        where: {
+          email,
+          verified: false,
+          attempts: { lt: 5 },
+          expiresAt: { gt: new Date() },
+        },
         data: {
           verified: true,
-          attempts: 0
-        }
+          attempts: 0,
+        },
       });
+
+      if (updated.count === 0) {
+        return NextResponse.json({
+          error: 'Verification code is no longer valid. Please request a new one.',
+        }, { status: 400 });
+      }
 
       console.log(`[OTP] Email verified successfully: email=${email}`);
 
       return NextResponse.json({
         success: true,
-        message: 'Email verified successfully.'
+        message: 'Email verified successfully.',
       });
     } else {
       // Failure: Increment attempts counter

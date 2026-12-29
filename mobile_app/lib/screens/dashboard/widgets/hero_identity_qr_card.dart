@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import '../../../core/utils/image_helper.dart';
+import '../../../core/design_system/design_system.dart';
+import '../../../core/motion/app_motion.dart';
 
+/// Home greeting header matching the Tapfolio All-Screens design board:
+/// "Hello, <FirstName>" + "Let's grow your network" with compact QR action.
 class HeroIdentityQrCard extends StatelessWidget {
   final String name;
   final String? avatar;
@@ -26,215 +26,79 @@ class HeroIdentityQrCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final subColor =
-        isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.65);
-    final cardBg = isLight ? Colors.white : const Color(0xFF13131F);
-    final borderColor = isLight
-        ? const Color(0xFFE2E8F0)
-        : Colors.white.withValues(alpha: 0.08);
-
-    final avatarProvider = getAvatarImage(avatar, baseUrl);
+    final firstName = name.trim().split(RegExp(r'\s+')).first;
+    final greetingName = firstName.isNotEmpty ? firstName : 'there';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(TfSpacing.lg, TfSpacing.lg, TfSpacing.lg, TfSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // ── Left: Avatar & Identity ───────────────────────────────────────
           Expanded(
-            child: Row(
-              children: [
-                // Avatar with outer ring & online badge
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onProfileTap();
-                  },
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3.0),
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFF38BDF8),
-                              Color(0xFF0052FF),
-                              Color(0xFF6366F1),
-                            ],
-                          ),
-                        ),
-                        child: CircleAvatar(
-                          radius: 34,
-                          backgroundColor: const Color(0xFF1E293B),
-                          backgroundImage: avatarProvider,
-                        ),
-                      ),
-                      if (isOnline)
-                        Positioned(
-                          right: 2,
-                          bottom: 2,
-                          child: Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isLight
-                                    ? Colors.white
-                                    : const Color(0xFF0A0A0F),
-                                width: 2.2,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+            child: InkWell(
+              onTap: () {
+                TfHaptics.light();
+                onProfileTap();
+              },
+              borderRadius: TfRadius.mdAll,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Hello, $greetingName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TfTypography.display(TfColors.textPrimary(context)).copyWith(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.6,
+                    ),
                   ),
-                ),
-
-                const SizedBox(width: 14),
-
-                // Greeting & Name
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            "Hey, I'm ",
-                            style: GoogleFonts.outfit(
-                              color: subColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const Text('👋', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
-                          color: textColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          height: 1.2,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            "Let's connect!",
-                            style: GoogleFonts.outfit(
-                              color: const Color(0xFF0052FF),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                  const SizedBox(height: 3),
+                  Text(
+                    "Let's grow your network",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TfTypography.body(TfColors.textSecondary(context)).copyWith(
+                      fontSize: 13.5,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-
           const SizedBox(width: 12),
-
-          // ── Right: Mini Interactive QR Container ──────────────────────────
-          Semantics(
-            label: 'Tap to scan or share QR code',
-            button: true,
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                onQrTap();
-              },
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black
-                          .withValues(alpha: isLight ? 0.05 : 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
+          TfPressable(
+            semanticLabel: 'Tap to scan or share QR code',
+            pressedScale: TfMotionMetrics.pressScaleCompact,
+            enforceMinTouchTarget: true,
+            onTap: onQrTap,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: TfColors.primarySubtle(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 19,
+                    color: TfColors.primary,
+                  ),
+                  SizedBox(width: 5),
+                  Text(
+                    'QR',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: TfColors.primary,
                     ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        QrImageView(
-                          data: publicUrl.isNotEmpty
-                              ? publicUrl
-                              : 'https://tapfolio.me',
-                          version: QrVersions.auto,
-                          errorCorrectionLevel: QrErrorCorrectLevel.H,
-                          size: 78,
-                          gapless: true,
-                          padding: EdgeInsets.zero,
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: Color(0xFF000000),
-                          ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.square,
-                            color: Color(0xFF000000),
-                          ),
-                        ),
-                        // Center 'T' Logo Cutout
-                        Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0052FF),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            'T',
-                            style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Tap or scan to connect',
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFF0052FF),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.1,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

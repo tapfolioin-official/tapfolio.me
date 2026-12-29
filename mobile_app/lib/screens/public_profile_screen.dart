@@ -11,6 +11,7 @@ import '../models/tag.dart';
 import '../models/social_link.dart';
 import '../models/profile_theme.dart';
 import '../core/utils/color_parser.dart';
+import '../core/motion/app_motion.dart';
 import '../services/api_service.dart';
 
 
@@ -49,20 +50,23 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
   void initState() {
     super.initState();
     _heroCtrl = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900),
+      vsync: this,
+      duration: TfMotionDurations.sharedElement,
     );
-    _heroScale = Tween<double>(begin: 0.65, end: 1.0).animate(
-      CurvedAnimation(parent: _heroCtrl, curve: Curves.elasticOut),
+    _heroScale = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(parent: _heroCtrl, curve: TfMotionCurves.settle),
     );
-    _heroFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _heroCtrl, curve: const Interval(0, 0.55, curve: Curves.easeOut)),
+    _heroFade = CurvedAnimation(
+      parent: _heroCtrl,
+      curve: const Interval(0, 0.72, curve: TfMotionCurves.enter),
     );
     _contentCtrl = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 700),
+      vsync: this,
+      duration: TfMotionDurations.page,
     );
-    _contentSlide = Tween<Offset>(begin: const Offset(0, 0.14), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _contentCtrl, curve: Curves.easeOutCubic));
-    _contentFade = CurvedAnimation(parent: _contentCtrl, curve: Curves.easeOut);
+    _contentSlide = Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _contentCtrl, curve: TfMotionCurves.settle));
+    _contentFade = CurvedAnimation(parent: _contentCtrl, curve: TfMotionCurves.enter);
     _loadProfile();
   }
 
@@ -102,10 +106,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
       _loading = false;
     });
 
-    _heroCtrl.forward();
-    Future.delayed(const Duration(milliseconds: 220), () {
-      if (mounted) _contentCtrl.forward();
-    });
+    if (TfMotionConfig.isReduced(context)) {
+      _heroCtrl.value = 1.0;
+      _contentCtrl.value = 1.0;
+    } else {
+      _heroCtrl.forward();
+      Future.delayed(const Duration(milliseconds: 90), () {
+        if (mounted) _contentCtrl.forward();
+      });
+    }
 
     if (_connectionStatus == 'pending') _startPolling();
   }
@@ -153,22 +162,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Sign in to Connect',
-            style: GoogleFonts.outfit(color: const Color(0xFF111827), fontWeight: FontWeight.bold)),
+            style: GoogleFonts.inter(color: const Color(0xFF111827), fontWeight: FontWeight.bold)),
         content: Text('Create a free Tapfolio account to send a connection request.',
-            style: GoogleFonts.outfit(color: const Color(0xFF4B5563), fontSize: 14)),
+            style: GoogleFonts.inter(color: const Color(0xFF4B5563), fontSize: 14)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx),
-              child: Text('Cancel', style: GoogleFonts.outfit(color: Colors.black45))),
+              child: Text('Cancel', style: GoogleFonts.inter(color: Colors.black45))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: const Color(0xFF0052FF),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
             onPressed: () {
               Navigator.pop(ctx);
               Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
             },
             child: Text('Sign In',
-                style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -212,15 +221,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.black.withOpacity(0.1)),
               ),
-              child: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF1F2937), size: 18),
+              child: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF101318), size: 18),
             ),
           ),
         ),
       ),
       body: _loading
-          ? Container(color: const Color(0xFFF3F4F6), child: _buildSkeleton())
+          ? Container(color: const Color(0xFFF4F7FC), child: _buildSkeleton())
           : _error != null
-              ? Container(color: const Color(0xFFF3F4F6), child: _buildError())
+              ? Container(color: const Color(0xFFF4F7FC), child: _buildError())
               : _buildProfile(),
     );
   }
@@ -254,7 +263,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [const Color(0xFF6366F1).withOpacity(0.1), Colors.transparent],
+          colors: [const Color(0xFF0052FF).withValues(alpha: 0.1), Colors.transparent],
         ),
       ),
       child: Column(children: [
@@ -305,7 +314,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
         const SizedBox(height: 28),
         Text(
           isNotFound ? 'Profile Not Found' : 'Connection Error',
-          style: GoogleFonts.outfit(color: const Color(0xFF111827), fontSize: 24, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(color: const Color(0xFF111827), fontSize: 24, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         Text(
@@ -313,15 +322,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
               ? '@${widget.username} doesn\'t exist or has been removed.'
               : 'Check your internet connection and try again.',
           textAlign: TextAlign.center,
-          style: GoogleFonts.outfit(color: const Color(0xFF4B5563), fontSize: 15, height: 1.55),
+          style: GoogleFonts.inter(color: const Color(0xFF4B5563), fontSize: 15, height: 1.55),
         ),
         const SizedBox(height: 36),
         ElevatedButton.icon(
           onPressed: _loadProfile,
           icon: const Icon(Icons.refresh),
-          label: Text('Try Again', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
+          label: Text('Try Again', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white,
+            backgroundColor: const Color(0xFF0052FF), foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
@@ -364,7 +373,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
             theme: themeSettings,
             child: Text(
               bio,
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: themeSettings.textColor.withOpacity(0.8),
                 fontSize: 14,
                 height: 1.6,
@@ -537,7 +546,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                 child: Text(
                   name,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -557,7 +566,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
             Text(
               rolesText,
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: Colors.white70,
                 fontSize: 13,
                 height: 1.4,
@@ -570,12 +579,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.location_on_rounded, size: 13, color: Color(0xFF94A3B8)),
+                const Icon(Icons.location_on_rounded, size: 13, color: Color(0xFF9AA1AC)),
                 const SizedBox(width: 4),
                 Text(
                   location,
-                  style: GoogleFonts.outfit(
-                    color: const Color(0xFF94A3B8),
+                  style: GoogleFonts.inter(
+                    color: const Color(0xFF9AA1AC),
                     fontSize: 13,
                   ),
                 ),
@@ -599,12 +608,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                     icon: const Icon(Icons.bookmark_border_rounded, size: 18),
                     label: Text(
                       'Save Contact',
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F172A),
+                      backgroundColor: const Color(0xFF0052FF),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 0,
                     ),
                   ),
@@ -642,7 +651,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
     if (provider == null) {
       return ColoredBox(
         color: const Color(0xFF1E1B4B),
-        child: Center(child: Text(initials, style: GoogleFonts.outfit(
+        child: Center(child: Text(initials, style: GoogleFonts.inter(
           color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28,
         ))),
       );
@@ -650,7 +659,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
     if (provider is MemoryImage) {
       return Image(image: provider, fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => ColoredBox(color: const Color(0xFF1E1B4B),
-            child: Center(child: Text(initials, style: GoogleFonts.outfit(
+            child: Center(child: Text(initials, style: GoogleFonts.inter(
               color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28,
             )))));
     }
@@ -659,11 +668,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
       fit: BoxFit.cover,
       frameBuilder: (_, child, frame, wasSync) => (wasSync || frame != null) ? child :
           ColoredBox(color: const Color(0xFF1E1B4B),
-            child: Center(child: Text(initials, style: GoogleFonts.outfit(
+            child: Center(child: Text(initials, style: GoogleFonts.inter(
               color: Colors.white38, fontWeight: FontWeight.bold, fontSize: 28,
             )))),
       errorBuilder: (_, __, ___) => ColoredBox(color: const Color(0xFF1E1B4B),
-        child: Center(child: Text(initials, style: GoogleFonts.outfit(
+        child: Center(child: Text(initials, style: GoogleFonts.inter(
           color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28,
         )))),
     );
@@ -726,7 +735,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                 Text(
                   social.platform,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: textColor,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -814,7 +823,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                 width: 90,
                 child: Text(
                   item.label,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: theme.mutedTextColor,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -831,7 +840,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                   },
                   child: Text(
                     item.val,
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: theme.primaryColor,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -890,7 +899,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                   const SizedBox(width: 10),
                   Text(
                     'View Resume / CV',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: textColor,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -946,7 +955,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
             children: [
               Text(
                 'View Interactive Portfolio Showcase',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: textColor,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -980,7 +989,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
           padding: const EdgeInsets.only(left: 4, bottom: 10),
           child: Text(
             'FEATURED PROJECTS',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: mutedTextColor.withOpacity(0.7),
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -1020,7 +1029,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                         children: [
                           Text(
                             name,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: textColor,
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -1030,7 +1039,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                             const SizedBox(height: 4),
                             Text(
                               shortDesc,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: mutedTextColor,
                                 fontSize: 12,
                               ),
@@ -1119,7 +1128,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
                   const SizedBox(width: 10),
                   Text(
                     'Connect with $name',
-                    style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold),
+                    style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ]),
         ),
@@ -1139,7 +1148,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen>
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon, color: color, size: 22),
         const SizedBox(width: 10),
-        Text(label, style: GoogleFonts.outfit(color: color, fontWeight: FontWeight.w600, fontSize: 16)),
+        Text(label, style: GoogleFonts.inter(color: color, fontWeight: FontWeight.w600, fontSize: 16)),
       ]),
     );
   }
@@ -1200,7 +1209,7 @@ class _ProfileAccordionState extends State<ProfileAccordion> {
                 children: [
                   Text(
                     widget.title,
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: textColor,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,

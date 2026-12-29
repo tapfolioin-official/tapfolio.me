@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/widgets/discover_connections_controller.dart';
 import 'dashboard/widgets/discover_connections_row.dart';
+import '../core/motion/app_motion.dart';
 import '../core/utils/image_helper.dart';
 import 'profile_view_screen.dart';
 
@@ -29,15 +30,15 @@ class _DiscoverConnectionsScreenState
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
   Color get _titleColor =>
-      _isLight ? const Color(0xFF0F172A) : Colors.white;
+      _isLight ? const Color(0xFF101318) : Colors.white;
   Color get _subColor => _isLight
-      ? const Color(0xFF64748B)
+      ? const Color(0xFF646B76)
       : Colors.white.withValues(alpha: 0.50);
   Color get _borderColor => _isLight
-      ? const Color(0xFFE2E8F0)
+      ? const Color(0xFFE7E9ED)
       : Colors.white.withValues(alpha: 0.08);
   Color get _bgColor =>
-      _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F);
+      _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12);
 
   @override
   void initState() {
@@ -64,12 +65,8 @@ class _DiscoverConnectionsScreenState
       backgroundColor: _bgColor,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: widget.controller.refresh,
-          color: const Color(0xFF5B4CFF),
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics()),
+        child: CustomScrollView(
+            physics: const ClampingScrollPhysics(),
             slivers: [
               // ── Header ────────────────────────────────────────────────
               SliverToBoxAdapter(child: _buildHeader()),
@@ -107,28 +104,29 @@ class _DiscoverConnectionsScreenState
                         final isConnecting = widget
                             .controller.connectingUserIds
                             .contains(user.userId);
-                        return _DiscoverUserCard(
-                          user: user,
-                          isConnected: isConnected,
-                          isConnecting: isConnecting,
-                          baseUrl: widget.controller.apiService.baseUrl,
-                          isLight: _isLight,
-                          onProfileTap: () {
-                            HapticFeedback.lightImpact();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ProfileViewScreen(
+                        return TfStaggeredReveal(
+                          index: index.clamp(0, 6),
+                          child: _DiscoverUserCard(
+                            user: user,
+                            isConnected: isConnected,
+                            isConnecting: isConnecting,
+                            baseUrl: widget.controller.apiService.baseUrl,
+                            isLight: _isLight,
+                            onProfileTap: () {
+                              TfHaptics.light();
+                              TfMotionNav.push(
+                                context,
+                                ProfileViewScreen(
                                   userId: user.userId,
                                   username: user.username,
                                 ),
-                              ),
-                            );
-                          },
-                          onConnectTap: () {
-                            HapticFeedback.lightImpact();
-                            widget.controller.connectUser(user, context);
-                          },
+                              );
+                            },
+                            onConnectTap: () {
+                              TfHaptics.light();
+                              widget.controller.connectUser(user, context);
+                            },
+                          ),
                         );
                       },
                       childCount: users.length,
@@ -143,7 +141,6 @@ class _DiscoverConnectionsScreenState
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
           ),
-        ),
       ),
     );
   }
@@ -163,24 +160,19 @@ class _DiscoverConnectionsScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Discover Connections ',
-                      style: GoogleFonts.outfit(
-                        color: _titleColor,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const Text('✨', style: TextStyle(fontSize: 20)),
-                  ],
+                Text(
+                  'Discover Connections',
+                  style: GoogleFonts.inter(
+                    color: _titleColor,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Find amazing people and grow your network',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _subColor,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -198,13 +190,13 @@ class _DiscoverConnectionsScreenState
                   : Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: const Color(0xFF5B4CFF).withValues(alpha: 0.20),
+                color: const Color(0xFF0052FF).withValues(alpha: 0.20),
               ),
             ),
             child: IconButton(
               icon: Icon(
                 Icons.tune_rounded,
-                color: const Color(0xFF5B4CFF),
+                color: const Color(0xFF0052FF),
                 size: 20,
               ),
               padding: EdgeInsets.zero,
@@ -225,7 +217,7 @@ class _DiscoverConnectionsScreenState
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Container(
         decoration: BoxDecoration(
-          color: _isLight ? Colors.white : const Color(0xFF13131F),
+          color: _isLight ? Colors.white : const Color(0xFF14171E),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: _borderColor),
           boxShadow: [
@@ -238,10 +230,10 @@ class _DiscoverConnectionsScreenState
         ),
         child: TextField(
           controller: _searchCtrl,
-          style: GoogleFonts.outfit(color: _titleColor, fontSize: 14),
+          style: GoogleFonts.inter(color: _titleColor, fontSize: 14),
           decoration: InputDecoration(
             hintText: 'Search by name, username, skill or company...',
-            hintStyle: GoogleFonts.outfit(color: _subColor, fontSize: 13.5),
+            hintStyle: GoogleFonts.inter(color: _subColor, fontSize: 13.5),
             prefixIcon: Icon(Icons.search_rounded,
                 color: _subColor, size: 20),
             suffixIcon: _searchCtrl.text.isNotEmpty
@@ -278,7 +270,7 @@ class _DiscoverConnectionsScreenState
         height: 40,
         child: ListView(
           scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
+          physics: const ClampingScrollPhysics(),
           children: [
             ...filters.map((f) => Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -324,16 +316,16 @@ class _DiscoverConnectionsScreenState
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF6C5CE7), Color(0xFF8B7CF7)],
+            colors: [Color(0xFF003ED1), Color(0xFF1D78FF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF6C5CE7).withValues(alpha: 0.35),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF0052FF).withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -359,7 +351,7 @@ class _DiscoverConnectionsScreenState
                 children: [
                   Text(
                     'Grow Your Network',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: Colors.white,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -398,15 +390,15 @@ class _DiscoverConnectionsScreenState
                 children: [
                   Text(
                     'See Insights',
-                    style: GoogleFonts.outfit(
-                      color: const Color(0xFF6C5CE7),
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFF0052FF),
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(width: 4),
                   const Icon(Icons.arrow_forward_ios_rounded,
-                      color: Color(0xFF6C5CE7), size: 10),
+                      color: Color(0xFF0052FF), size: 10),
                 ],
               ),
             ),
@@ -428,11 +420,12 @@ class _DiscoverConnectionsScreenState
             children: [
               Row(
                 children: [
-                  const Text('🔥', style: TextStyle(fontSize: 18)),
+                  const Icon(Icons.local_fire_department_rounded,
+                      color: Color(0xFF0052FF), size: 19),
                   const SizedBox(width: 6),
                   Text(
                     'Top Picks for You',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _titleColor,
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -445,15 +438,15 @@ class _DiscoverConnectionsScreenState
                 children: [
                   Text(
                     'View All',
-                    style: GoogleFonts.outfit(
-                      color: const Color(0xFF5B4CFF),
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFF0052FF),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(width: 2),
                   const Icon(Icons.chevron_right_rounded,
-                      color: Color(0xFF5B4CFF), size: 18),
+                      color: Color(0xFF0052FF), size: 18),
                 ],
               ),
             ],
@@ -461,7 +454,7 @@ class _DiscoverConnectionsScreenState
           const SizedBox(height: 2),
           Text(
             'People you may know and want to connect with',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _subColor,
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -486,7 +479,7 @@ class _DiscoverConnectionsScreenState
             _searchCtrl.text.isNotEmpty
                 ? 'No users found for "${_searchCtrl.text}"'
                 : 'No connections to discover',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _subColor,
               fontSize: 14,
               fontWeight: FontWeight.w500,
@@ -505,14 +498,14 @@ class _DiscoverConnectionsScreenState
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF5B4CFF), Color(0xFF7C6FFF)],
+            colors: [Color(0xFF003ED1), Color(0xFF1D78FF)],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF5B4CFF).withValues(alpha: 0.30),
+              color: const Color(0xFF0052FF).withValues(alpha: 0.28),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -537,7 +530,7 @@ class _DiscoverConnectionsScreenState
                 children: [
                   Text(
                     'Invite your friends',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: Colors.white,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -545,7 +538,7 @@ class _DiscoverConnectionsScreenState
                   ),
                   Text(
                     'Grow your network faster',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: Colors.white.withValues(alpha: 0.75),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
@@ -574,15 +567,15 @@ class _DiscoverConnectionsScreenState
                   children: [
                     Text(
                       'Invite Now',
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFF5B4CFF),
+                      style: GoogleFonts.inter(
+                        color: const Color(0xFF0052FF),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(Icons.send_rounded,
-                        color: Color(0xFF5B4CFF), size: 14),
+                        color: Color(0xFF0052FF), size: 14),
                   ],
                 ),
               ),
@@ -608,7 +601,7 @@ class _StatColumn extends StatelessWidget {
       children: [
         Text(
           value,
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             color: Colors.white,
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -616,7 +609,7 @@ class _StatColumn extends StatelessWidget {
         ),
         Text(
           label,
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             color: Colors.white.withValues(alpha: 0.70),
             fontSize: 9.5,
             fontWeight: FontWeight.w500,
@@ -648,7 +641,7 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = const Color(0xFF5B4CFF);
+    final activeColor = const Color(0xFF0052FF);
 
     return GestureDetector(
       onTap: onTap,
@@ -659,13 +652,13 @@ class _FilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isActive
               ? activeColor
-              : (isLight ? Colors.white : const Color(0xFF13131F)),
+              : (isLight ? Colors.white : const Color(0xFF14171E)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isActive
                 ? activeColor
                 : (isLight
-                    ? const Color(0xFFE2E8F0)
+                    ? const Color(0xFFE7E9ED)
                     : Colors.white.withValues(alpha: 0.10)),
           ),
           boxShadow: isActive
@@ -683,7 +676,7 @@ class _FilterChip extends StatelessWidget {
           children: [
             Text(
               isSortChip ? 'Sort' : label,
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: isActive
                     ? Colors.white
                     : (isLight
@@ -700,7 +693,7 @@ class _FilterChip extends StatelessWidget {
                 color: isActive
                     ? Colors.white
                     : (isLight
-                        ? const Color(0xFF64748B)
+                        ? const Color(0xFF646B76)
                         : Colors.white.withValues(alpha: 0.50)),
                 size: 16,
               ),
@@ -709,9 +702,9 @@ class _FilterChip extends StatelessWidget {
               const SizedBox(width: 2),
               Text(
                 '\nRecommended',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: isLight
-                      ? const Color(0xFF64748B)
+                      ? const Color(0xFF646B76)
                       : Colors.white.withValues(alpha: 0.50),
                   fontSize: 9,
                   fontWeight: FontWeight.w500,
@@ -747,14 +740,14 @@ class _DiscoverUserCard extends StatelessWidget {
   });
 
   Color get _titleColor =>
-      isLight ? const Color(0xFF0F172A) : Colors.white;
+      isLight ? const Color(0xFF101318) : Colors.white;
   Color get _subColor => isLight
-      ? const Color(0xFF64748B)
+      ? const Color(0xFF646B76)
       : Colors.white.withValues(alpha: 0.55);
   Color get _cardBg =>
-      isLight ? Colors.white : const Color(0xFF13131F);
+      isLight ? Colors.white : const Color(0xFF14171E);
   Color get _borderColor => isLight
-      ? const Color(0xFFE2E8F0)
+      ? const Color(0xFFE7E9ED)
       : Colors.white.withValues(alpha: 0.08);
 
   @override
@@ -798,7 +791,7 @@ class _DiscoverUserCard extends StatelessWidget {
                       CircleAvatar(
                         radius: 28,
                         backgroundColor: isLight
-                            ? const Color(0xFFE2E8F0)
+                            ? const Color(0xFFE7E9ED)
                             : const Color(0xFF1E293B),
                         backgroundImage: avatarProvider,
                       ),
@@ -835,7 +828,7 @@ class _DiscoverUserCard extends StatelessWidget {
                                 user.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   color: _titleColor,
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w700,
@@ -850,7 +843,7 @@ class _DiscoverUserCard extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
                                     colors: [
-                                      Color(0xFF5B4CFF),
+                                      Color(0xFF0052FF),
                                       Color(0xFF7C6FFF)
                                     ],
                                   ),
@@ -867,7 +860,7 @@ class _DiscoverUserCard extends StatelessWidget {
                                     const SizedBox(width: 3),
                                     Text(
                                       'Premium',
-                                      style: GoogleFonts.outfit(
+                                      style: GoogleFonts.inter(
                                         color: Colors.white,
                                         fontSize: 9.5,
                                         fontWeight: FontWeight.w700,
@@ -886,7 +879,7 @@ class _DiscoverUserCard extends StatelessWidget {
                           user.tagline,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _subColor,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
@@ -907,7 +900,7 @@ class _DiscoverUserCard extends StatelessWidget {
                                   user.location!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     color: _subColor,
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w500,
@@ -943,7 +936,7 @@ class _DiscoverUserCard extends StatelessWidget {
                             border: Border.all(
                               color: isConnected
                                   ? const Color(0xFF10B981)
-                                  : const Color(0xFF5B4CFF),
+                                  : const Color(0xFF0052FF),
                               width: 2,
                             ),
                           ),
@@ -954,7 +947,7 @@ class _DiscoverUserCard extends StatelessWidget {
                                   height: 16,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: const Color(0xFF5B4CFF),
+                                    color: const Color(0xFF0052FF),
                                   ),
                                 )
                               : Icon(
@@ -963,7 +956,7 @@ class _DiscoverUserCard extends StatelessWidget {
                                       : Icons.add_rounded,
                                   color: isConnected
                                       ? const Color(0xFF10B981)
-                                      : const Color(0xFF5B4CFF),
+                                      : const Color(0xFF0052FF),
                                   size: 20,
                                 ),
                         ),
@@ -990,18 +983,18 @@ class _DiscoverUserCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isLight
                                 ? const Color(0xFFF0EDFF)
-                                : const Color(0xFF5B4CFF)
+                                : const Color(0xFF0052FF)
                                     .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0xFF5B4CFF)
+                              color: const Color(0xFF0052FF)
                                   .withValues(alpha: 0.15),
                             ),
                           ),
                           child: Text(
                             tag,
-                            style: GoogleFonts.outfit(
-                              color: const Color(0xFF5B4CFF),
+                            style: GoogleFonts.inter(
+                              color: const Color(0xFF0052FF),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1013,13 +1006,13 @@ class _DiscoverUserCard extends StatelessWidget {
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: isLight
-                              ? const Color(0xFFE2E8F0)
+                              ? const Color(0xFFE7E9ED)
                               : Colors.white.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           '+$extraTagCount',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _subColor,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -1071,7 +1064,7 @@ class _DiscoverUserCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       '${user.mutualCount} mutual connections',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _subColor,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,

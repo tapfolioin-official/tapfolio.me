@@ -14,15 +14,30 @@ export const POST = withTransactionSecurity(async (request: Request) => {
       return NextResponse.json({ error: 'Too many registration attempts. Please try again later.' }, { status: 429 });
     }
 
-    const { name, email, password, username: rawUsername } = await request.json();
+    const { name: rawName, email: rawEmail, password, username: rawUsername } = await request.json();
 
-    if (!name || !email || !password) {
+    const name = typeof rawName === 'string' ? rawName.trim() : '';
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+
+    if (!name || !email || typeof password !== 'string' || !password) {
       return NextResponse.json({ error: 'Name, email, and password are required.' }, { status: 400 });
+    }
+
+    if (name.length < 2 || name.length > 80) {
+      return NextResponse.json({ error: 'Name must be between 2 and 80 characters.' }, { status: 400 });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: 'Invalid email address format.' }, { status: 400 });
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
     }
 
     let username: string | undefined = undefined;
     if (rawUsername) {
-      const cleanUsername = rawUsername.toLowerCase().trim();
+      const cleanUsername = String(rawUsername).toLowerCase().trim();
       if (!/^[a-z0-9_-]{3,20}$/.test(cleanUsername)) {
         return NextResponse.json({ error: 'Username must be 3-20 characters long and contain only lowercase letters, numbers, hyphens, or underscores.' }, { status: 400 });
       }
@@ -35,31 +50,37 @@ export const POST = withTransactionSecurity(async (request: Request) => {
       username = cleanUsername;
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-      console.warn(`[AUTH] Registration failed for email=${email}: user already exists`);
-      return NextResponse.json({ error: 'User with this email already exists.' }, { status: 400 });
-    }
-
-    // Check email verification status
-    const verification = await prisma.emailVerification.findUnique({ where: { email } });
-    if (!verification || !verification.verified) {
-      return NextResponse.json({ error: 'Email address has not been verified. Please verify your email first.' }, { status: 400 });
-    }
-
     const passwordHash = await bcrypt.hash(password, 10);
 
-    // Create minimal user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        passwordHash
+    // Atomically consume the verified OTP challenge and create the user
+    // to prevent duplicate accounts or OTP reuse under concurrent requests.
+    const txResult = await prisma.$transaction(async (tx) => {
+      const existingUser = await tx.user.findUnique({ where: { email } });
+      if (existingUser) {
+        return { error: 'User with this email already exists.', status: 400 as const };
       }
+
+      const consumed = await tx.emailVerification.deleteMany({
+        where: { email, verified: true },
+      });
+      if (consumed.count === 0) {
+        return {
+          error: 'Email address has not been verified. Please verify your email first.',
+          status: 400 as const,
+        };
+      }
+
+      const createdUser = await tx.user.create({
+        data: { name, email, passwordHash },
+      });
+      return { user: createdUser };
     });
 
-    // Delete verification record on success to prevent reuse
-    await prisma.emailVerification.delete({ where: { email } }).catch(() => {});
+    if ('error' in txResult) {
+      return NextResponse.json({ error: txResult.error }, { status: txResult.status });
+    }
+
+    const user = txResult.user;
 
     // Run user setup synchronously to guarantee profile readiness before redirection
     let profile = null;
@@ -87,7 +108,8 @@ export const POST = withTransactionSecurity(async (request: Request) => {
         id: user.id,
         name: user.name,
         email: user.email,
-        username: finalUsername
+        username: finalUsername,
+        profileReady: false,
       }
     }, { status: 201 });
 

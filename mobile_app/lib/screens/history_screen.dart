@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/history_event.dart';
 import '../core/utils/color_parser.dart';
+import '../core/motion/app_motion.dart';
 import '../services/api_service.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -18,10 +19,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String? _error;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF1F2937) : Colors.white;
+  Color get _textColor => _isLight ? const Color(0xFF101318) : Colors.white;
   Color get _subtitleColor => _isLight ? const Color(0xFF4B5563) : Colors.white60;
   Color get _cardBg => _isLight ? Colors.white : Colors.white.withValues(alpha: 0.03);
-  Color get _cardBorder => _isLight ? Colors.black12 : Colors.white.withValues(alpha: 0.06);
+  Color get _cardBorder => _isLight ? const Color(0xFFE4E9F2) : Colors.white.withValues(alpha: 0.06);
 
   _HistoryScreenState() {
     debugPrint('[TRACE-HISTORY] State constructor called.');
@@ -84,28 +85,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     debugPrint('[TRACE-HISTORY] build() called.');
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF3F4F6) : const Color(0xFF06070D),
-      body: RefreshIndicator(
-        onRefresh: _fetchHistory,
-        color: const Color(0xFF6366F1),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
+      body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+          physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Connection Logs',
-                style: GoogleFonts.outfit(
+                'Activity',
+                style: GoogleFonts.inter(
                   color: _textColor,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 'Monitor active engagement on your profile. See when and how users connect with your card.',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _subtitleColor,
                   fontSize: 14,
                 ),
@@ -114,7 +115,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               if (_loading)
                 const Center(child: Padding(
                   padding: EdgeInsets.only(top: 40.0),
-                  child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+                  child: CircularProgressIndicator(color: Color(0xFF0052FF)),
                 ))
               else if (_error != null)
                 Center(
@@ -134,16 +135,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.signal_cellular_alt, size: 60, color: Colors.white30),
+                      Icon(Icons.signal_cellular_alt_rounded, size: 52, color: _subtitleColor.withValues(alpha: 0.45)),
                       const SizedBox(height: 16),
                       Text(
                         'No Interaction Events',
-                        style: GoogleFonts.outfit(color: _textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(color: _textColor, fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'Your NFC card has not been scanned or tapped by other users yet.',
-                        style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13),
+                        style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -158,7 +159,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     final event = _events[index];
                     final eventColor = _getEventColor(event.color);
 
-                    return Row(
+                    return TfStaggeredReveal(
+                      index: index.clamp(0, 6),
+                      child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Timeline Connector Visual
@@ -173,9 +176,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 border: Border.all(color: eventColor.withValues(alpha: 0.4), width: 1.5),
                               ),
                               alignment: Alignment.center,
-                              child: Text(
-                                event.icon ?? '🔗',
-                                style: const TextStyle(fontSize: 14),
+                              child: Icon(
+                                Icons.timeline_rounded,
+                                size: 16,
+                                color: eventColor,
                               ),
                             ),
                             if (index < _events.length - 1)
@@ -206,7 +210,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   children: [
                                     Text(
                                       event.action,
-                                      style: GoogleFonts.outfit(
+                                      style: GoogleFonts.inter(
                                         color: _textColor,
                                         fontWeight: FontWeight.bold,
                                         fontSize: 15,
@@ -214,7 +218,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     ),
                                     Text(
                                       _formatDateTime(event.createdAt),
-                                      style: GoogleFonts.outfit(
+                                      style: GoogleFonts.inter(
                                         color: _subtitleColor.withValues(alpha: 0.6),
                                         fontSize: 10,
                                       ),
@@ -224,7 +228,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   event.details,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     color: _subtitleColor,
                                     fontSize: 13,
                                   ),
@@ -234,7 +238,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           ),
                         ),
                       ],
-                    );
+                    ),
+                  );
                   },
                 ),
             ],

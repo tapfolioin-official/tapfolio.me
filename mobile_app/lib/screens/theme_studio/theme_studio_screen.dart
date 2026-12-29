@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'controller/theme_studio_controller.dart';
 import 'widgets/preview/interactive_preview.dart';
 import 'services/preset_service.dart';
+import '../../core/motion/app_motion.dart';
 import '../../models/profile.dart';
 import '../../services/api_service.dart';
 
@@ -67,16 +68,16 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           '🔒 Premium Theme',
-          style: GoogleFonts.outfit(color: const Color(0xFF1F2937), fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(color: const Color(0xFF1F2937), fontWeight: FontWeight.bold),
         ),
         content: Text(
           '$title is a Premium member theme. Upgrade your Tapfolio membership to unlock all styles.',
-          style: GoogleFonts.outfit(color: const Color(0xFF4B5563)),
+          style: GoogleFonts.inter(color: const Color(0xFF4B5563)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+            child: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -104,6 +105,7 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
               controller: _pageController,
               itemCount: presets.length,
               onPageChanged: (page) {
+                TfHaptics.select();
                 setState(() {
                   _currentPage = page;
                 });
@@ -161,7 +163,7 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
                     children: [
                       Text(
                         presets[_currentPage].label,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
@@ -170,7 +172,7 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
                       const SizedBox(height: 2),
                       Text(
                         '${_currentPage + 1} of ${presets.length}',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: Colors.white70,
                           fontSize: 10,
                           fontWeight: FontWeight.w500,
@@ -185,7 +187,9 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
                           (idx) {
                             final displayIdx = _currentPage % 5;
                             final active = displayIdx == idx;
-                            return Container(
+                            return AnimatedContainer(
+                              duration: TfMotionConfig.resolve(context, TfMotionDurations.standard),
+                              curve: TfMotionCurves.settle,
                               width: active ? 16 : 6,
                               height: 6,
                               margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -238,7 +242,7 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
                           ),
                           label: Text(
                             locked ? 'Unlock' : 'Save Theme',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                               fontSize: 13,

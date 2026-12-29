@@ -6,6 +6,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/design_system/design_system.dart';
+import '../core/motion/app_motion.dart';
 import '../models/profile.dart';
 import '../models/tag.dart';
 import '../services/api_service.dart';
@@ -35,11 +37,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String _searchQuery = '';
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF131622);
-  Color get _cardBorder => _isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E2235);
-  Color get _searchBg => _isLight ? Colors.white : const Color(0xFF131622);
+  Color get _textColor => TfColors.textPrimary(context);
+  Color get _subtitleColor => TfColors.textSecondary(context);
+  Color get _cardBg => TfColors.background(context);
+  Color get _cardBorder => TfColors.border(context);
 
   @override
   void initState() {
@@ -92,13 +93,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                          colors: [Color(0xFF0052FF), Color(0xFF8B5CF6)],
                         ),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
                         '✨ Pro Member',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -115,7 +116,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 16),
                 Text(
                   'Tapfolio Pro Benefits',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: _textColor,
@@ -124,7 +125,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Your account has full access to premium identity cards, advanced analytics, custom themes, and leaderboard ranking.',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 13.5,
                     color: _subtitleColor,
                     height: 1.4,
@@ -152,10 +153,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+              color: const Color(0xFF0052FF).withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: const Color(0xFF6366F1), size: 18),
+            child: Icon(icon, color: const Color(0xFF0052FF), size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -164,7 +165,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: _textColor,
@@ -173,7 +174,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 2),
                 Text(
                   desc,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     color: _subtitleColor,
                   ),
@@ -207,7 +208,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   children: [
                     Text(
                       'Team & Members',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: _textColor,
@@ -223,7 +224,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Manage digital identity for your entire organization. Centralized control, uniform branding, and team analytics.',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     color: _subtitleColor,
                     height: 1.4,
@@ -247,7 +248,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     },
                     child: Text(
                       'Request Enterprise Demo',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -284,7 +285,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   children: [
                     Text(
                       'My Products & Services',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: _textColor,
@@ -300,7 +301,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Showcase digital goods, booking links, and services directly on your Tapfolio profile.',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     color: _subtitleColor,
                     height: 1.4,
@@ -311,7 +312,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF1B1E2E),
+                      color: _isLight ? const Color(0xFFF6F7F9) : const Color(0xFF1D212B),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: _cardBorder),
                     ),
@@ -321,12 +322,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Products Storefront',
-                          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: _textColor),
+                          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textColor),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Add direct links to your courses, portfolios, and paid consultations.',
-                          style: GoogleFonts.outfit(fontSize: 12.5, color: _subtitleColor),
+                          style: GoogleFonts.inter(fontSize: 12.5, color: _subtitleColor),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -362,7 +363,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   children: [
                     Text(
                       'Privacy & Security',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: _textColor,
@@ -395,14 +396,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   subtitle: 'Permanently remove your account and all data',
                   onTap: () {
                     Navigator.pop(context);
-                    Navigator.push(
+                    TfMotionNav.pushCalm(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => DeleteAccountScreen(
-                          onAccountDeleted: () {
-                            widget.onLogout?.call();
-                          },
-                        ),
+                      DeleteAccountScreen(
+                        onAccountDeleted: () {
+                          widget.onLogout?.call();
+                        },
                       ),
                     );
                   },
@@ -435,11 +434,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
       title: Text(
         title,
-        style: GoogleFonts.outfit(fontSize: 14.5, fontWeight: FontWeight.bold, color: _textColor),
+        style: GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.bold, color: _textColor),
       ),
       subtitle: Text(
         subtitle,
-        style: GoogleFonts.outfit(fontSize: 12, color: _subtitleColor),
+        style: GoogleFonts.inter(fontSize: 12, color: _subtitleColor),
       ),
       trailing: Icon(Icons.chevron_right, color: _subtitleColor, size: 18),
     );
@@ -453,19 +452,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           'Select Language',
-          style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading: const Icon(Icons.check_circle, color: Color(0xFF0052FF)),
-              title: Text('English (US)', style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold)),
+              title: Text('English (US)', style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
               leading: const Icon(Icons.circle_outlined, color: Colors.grey),
-              title: Text('Español', style: GoogleFonts.outfit(color: _subtitleColor)),
+              title: Text('Español', style: GoogleFonts.inter(color: _subtitleColor)),
               onTap: () {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -478,7 +477,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Done', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0052FF))),
+            child: Text('Done', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: const Color(0xFF0052FF))),
           ),
         ],
       ),
@@ -493,16 +492,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           'Storage & Cache',
-          style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'Clear locally cached avatars, profile data, and preview assets to free up device space.',
-          style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13.5),
+          style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _subtitleColor)),
+            child: Text('Cancel', style: GoogleFonts.inter(color: _subtitleColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -515,7 +514,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SnackBar(content: Text('Storage cache cleared successfully.')),
               );
             },
-            child: Text('Clear Cache', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Clear Cache', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -540,7 +539,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Help Center', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: _textColor)),
+                  Text('Help Center', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: _textColor)),
                   IconButton(icon: const Icon(Icons.close), color: _subtitleColor, onPressed: () => Navigator.pop(context)),
                 ],
               ),
@@ -561,9 +560,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(question, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: _textColor)),
+          Text(question, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textColor)),
           const SizedBox(height: 3),
-          Text(answer, style: GoogleFonts.outfit(fontSize: 12.5, color: _subtitleColor, height: 1.35)),
+          Text(answer, style: GoogleFonts.inter(fontSize: 12.5, color: _subtitleColor, height: 1.35)),
         ],
       ),
     );
@@ -575,12 +574,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Contact Support', style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold)),
-        content: Text('Reach our dedicated concierge team at support@tapfolio.me or via live in-app chat.', style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13.5)),
+        title: Text('Contact Support', style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold)),
+        content: Text('Reach our dedicated concierge team at support@tapfolio.me or via live in-app chat.', style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13.5)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Close', style: GoogleFonts.outfit(color: _subtitleColor)),
+            child: Text('Close', style: GoogleFonts.inter(color: _subtitleColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -593,7 +592,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SnackBar(content: Text('Support ticket created. We will get back to you shortly!')),
               );
             },
-            child: Text('Send Message', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Send Message', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -606,22 +605,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('About Tapfolio', style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold)),
+        title: Text('About Tapfolio', style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tapfolio Mobile', style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: _textColor)),
+            Text('Tapfolio Mobile', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: _textColor)),
             const SizedBox(height: 2),
-            Text('Version 1.1.0 (Build 2026.1)', style: GoogleFonts.outfit(fontSize: 13, color: _subtitleColor)),
+            Text('Version 1.1.0 (Build 2026.1)', style: GoogleFonts.inter(fontSize: 13, color: _subtitleColor)),
             const SizedBox(height: 12),
-            Text('The premier digital identity & smart networking card platform.', style: GoogleFonts.outfit(fontSize: 13, color: _subtitleColor)),
+            Text('The premier digital identity & smart networking card platform.', style: GoogleFonts.inter(fontSize: 13, color: _subtitleColor)),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Close', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0052FF))),
+            child: Text('Close', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: const Color(0xFF0052FF))),
           ),
         ],
       ),
@@ -634,12 +633,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Log Out', style: GoogleFonts.outfit(color: _textColor, fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to log out of your Tapfolio account?', style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 14)),
+        title: Text('Log Out', style: GoogleFonts.inter(color: _textColor, fontWeight: FontWeight.bold)),
+        content: Text('Are you sure you want to log out of your Tapfolio account?', style: GoogleFonts.inter(color: _subtitleColor, fontSize: 14)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: _subtitleColor)),
+            child: Text('Cancel', style: GoogleFonts.inter(color: _subtitleColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -655,7 +654,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
               }
             },
-            child: Text('Log Out', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Log Out', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -671,7 +670,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         title: 'User Profile',
         subtitle: 'Manage your personal information',
         icon: Icons.person_outline_rounded,
-        iconColor: const Color(0xFF6366F1),
+        iconColor: const Color(0xFF0052FF),
         onTap: () {
           if (_profile != null) {
             Navigator.push(
@@ -813,7 +812,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         title: 'Storage',
         subtitle: 'Manage cache and storage usage',
         icon: Icons.sd_storage_outlined,
-        iconColor: const Color(0xFF6366F1),
+        iconColor: const Color(0xFF0052FF),
         onTap: _showStorageDialog,
       ),
 
@@ -865,16 +864,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         : allItems;
 
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF070913),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _fetchProfile,
-          color: const Color(0xFF0052FF),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
+        child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -889,10 +883,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     Center(
                       child: Text(
                         'Settings',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: _textColor,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -907,12 +901,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                              colors: [Color(0xFF003ED1), Color(0xFF1D78FF)],
                             ),
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+                                color: const Color(0xFF0052FF).withValues(alpha: 0.25),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
                               ),
@@ -920,10 +914,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                           child: Text(
                             '✨ Pro',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
                             ),
                           ),
                         ),
@@ -932,23 +926,168 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ],
                 ),
 
-                const SizedBox(height: 18),
+                // ── 1b. Profile Identity Header Card (matches reference board) ─
+                if (_profile != null) ...[
+                  const SizedBox(height: 18),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                    decoration: BoxDecoration(
+                      color: _cardBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _cardBorder),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0052FF).withValues(alpha: _isLight ? 0.04 : 0.14),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Hero(
+                          tag: 'profile-avatar-${_profile!.username}',
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFF0052FF).withValues(alpha: 0.25),
+                                width: 2.5,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 40,
+                              backgroundColor: _isLight ? const Color(0xFFEEF3FF) : const Color(0xFF1C2333),
+                              backgroundImage: getAvatarImage(_profile!.avatar, _apiService.baseUrl),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _profile!.name.isNotEmpty ? _profile!.name : _profile!.username,
+                          style: GoogleFonts.inter(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: _textColor,
+                            letterSpacing: -0.3,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '@${_profile!.username}',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: _subtitleColor,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildAnimatedProfileStat(_profile!.tapCount, 'Views'),
+                            ),
+                            Container(width: 1, height: 28, color: _cardBorder),
+                            Expanded(
+                              child: _buildProfileStat(_profile!.diamonds, 'Diamonds'),
+                            ),
+                            Container(width: 1, height: 28, color: _cardBorder),
+                            Expanded(
+                              child: _buildAnimatedProfileStat(_profile!.socials.length, 'Links'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0052FF),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ProfileDetailsSettingsScreen(
+                                          profile: _profile!,
+                                          onUpdated: _fetchProfile,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    'Edit Profile',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _textColor,
+                                    side: BorderSide(color: _cardBorder),
+                                    backgroundColor: _isLight ? const Color(0xFFF4F7FC) : Colors.white.withValues(alpha: 0.05),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    Share.share(
+                                      'Connect with me on Tapfolio: https://www.tapfolio.me/connect/${_profile!.username}',
+                                    );
+                                  },
+                                  child: Text(
+                                    'Share Profile',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 16),
 
                 // ── 2. Search Settings Bar ──────────────────────────────────
                 Container(
-                  height: 48,
+                  height: 46,
                   decoration: BoxDecoration(
-                    color: _searchBg,
+                    color: _cardBg,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: _cardBorder),
                   ),
                   child: TextField(
                     controller: _searchController,
                     onChanged: (val) => setState(() => _searchQuery = val),
-                    style: GoogleFonts.outfit(fontSize: 14, color: _textColor),
+                    style: GoogleFonts.inter(fontSize: 14, color: _textColor),
                     decoration: InputDecoration(
                       hintText: 'Search settings...',
-                      hintStyle: GoogleFonts.outfit(
+                      hintStyle: GoogleFonts.inter(
                         fontSize: 13.5,
                         color: _subtitleColor.withValues(alpha: 0.7),
                       ),
@@ -991,7 +1130,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           const SizedBox(height: 12),
                           Text(
                             'No settings found',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: _textColor,
@@ -1000,7 +1139,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'No match found for "$_searchQuery"',
-                            style: GoogleFonts.outfit(fontSize: 13, color: _subtitleColor),
+                            style: GoogleFonts.inter(fontSize: 13, color: _subtitleColor),
                           ),
                         ],
                       ),
@@ -1010,7 +1149,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
                       child: Text(
                         'Search Results',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: _textColor,
@@ -1069,7 +1208,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           const SizedBox(width: 8),
                           Text(
                             'Log Out',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: const Color(0xFFEF4444),
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,
@@ -1086,8 +1225,57 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ],
             ),
           ),
-        ),
       ),
+    );
+  }
+
+  Widget _buildAnimatedProfileStat(int value, String label) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TfAnimatedNumber(
+          value: value,
+          style: GoogleFonts.inter(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: _textColor,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 11.5,
+            color: _subtitleColor,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileStat(String value, String label) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: GoogleFonts.inter(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: _textColor,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 11.5,
+            color: _subtitleColor,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 
@@ -1096,7 +1284,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         title,
-        style: GoogleFonts.outfit(
+        style: GoogleFonts.inter(
           fontSize: 15,
           fontWeight: FontWeight.bold,
           color: _textColor,
@@ -1137,11 +1325,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                       child: Row(
                         children: [
-                          // Colored Icon
-                          Icon(
-                            item.icon,
-                            color: item.iconColor,
-                            size: 22,
+                          // Soft tinted icon well
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: item.iconColor.withValues(alpha: _isLight ? 0.10 : 0.18),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              item.icon,
+                              color: item.iconColor,
+                              size: 19,
+                            ),
                           ),
                           const SizedBox(width: 14),
 
@@ -1152,7 +1349,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               children: [
                                 Text(
                                   item.title,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.bold,
                                     color: _textColor,
@@ -1161,7 +1358,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   item.subtitle,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: _subtitleColor,
                                   ),
@@ -1184,7 +1381,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 if (showDivider)
                   Divider(
                     height: 1,
-                    indent: 50,
+                    indent: 64,
                     endIndent: 14,
                     color: _cardBorder.withValues(alpha: 0.7),
                   ),
@@ -1248,12 +1445,12 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
   String? _uploadedResumeName;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF131622);
-  Color get _cardBorder => _isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E2235);
-  Color get _inputBg => _isLight ? const Color(0xFFF9FAFB) : const Color(0xFF15192D);
-  Color get _inputBorder => _isLight ? const Color(0xFFE5E7EB) : Colors.white10;
+  Color get _textColor => TfColors.textPrimary(context);
+  Color get _subtitleColor => TfColors.textSecondary(context);
+  Color get _cardBg => TfColors.background(context);
+  Color get _cardBorder => TfColors.border(context);
+  Color get _inputBg => TfColors.surfaceSecondary(context);
+  Color get _inputBorder => TfColors.border(context);
 
   @override
   void initState() {
@@ -1494,7 +1691,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Resume removed.'),
-            backgroundColor: Color(0xFF64748B),
+            backgroundColor: Color(0xFF646B76),
           ),
         );
       }
@@ -1600,11 +1797,11 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF070913),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       appBar: AppBar(
         title: Text(
           'Edit Profile',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _textColor),
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textColor),
         ),
         backgroundColor: _cardBg,
         elevation: 0,
@@ -1625,7 +1822,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                     )
                   : Text(
                       'Save',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: const Color(0xFF0052FF),
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
@@ -1640,31 +1837,35 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Avatar editor
+            // Avatar editor (shared Hero origin from Profile Hub)
             Center(
-              child: Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 46,
-                    backgroundColor: _cardBorder,
-                    backgroundImage: getAvatarImage(_profile.avatar, _apiService.baseUrl),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: GestureDetector(
-                      onTap: _saving ? null : _pickAndUploadAvatar,
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF0052FF),
-                          shape: BoxShape.circle,
+              child: Hero(
+                tag: 'profile-avatar-${_profile.username}',
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 46,
+                      backgroundColor: _cardBorder,
+                      backgroundImage: getAvatarImage(_profile.avatar, _apiService.baseUrl),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: TfPressable(
+                        pressedScale: TfMotionMetrics.pressScaleCompact,
+                        onTap: _saving ? null : _pickAndUploadAvatar,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF0052FF),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.camera_alt_rounded, size: 16, color: Colors.white),
                         ),
-                        child: const Icon(Icons.camera_alt_rounded, size: 16, color: Colors.white),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -1704,7 +1905,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                           const SizedBox(width: 8),
                           Text(
                             'Resume / CV',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
                               color: _textColor,
@@ -1723,18 +1924,18 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                   const SizedBox(height: 6),
                   Text(
                     'Upload a PDF/DOC/image (up to 10 MB) or paste an external resume URL.',
-                    style: GoogleFonts.outfit(fontSize: 12, color: _subtitleColor),
+                    style: GoogleFonts.inter(fontSize: 12, color: _subtitleColor),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _resumeUrlController,
-                    style: GoogleFonts.outfit(color: _textColor, fontSize: 13.5),
+                    style: GoogleFonts.inter(color: _textColor, fontSize: 13.5),
                     keyboardType: TextInputType.url,
                     decoration: InputDecoration(
                       hintText: _resumeUrl.startsWith('data:')
                           ? 'Paste a link to replace uploaded file...'
                           : 'https://drive.google.com/your-resume.pdf',
-                      hintStyle: GoogleFonts.outfit(color: _subtitleColor, fontSize: 12.5),
+                      hintStyle: GoogleFonts.inter(color: _subtitleColor, fontSize: 12.5),
                       filled: true,
                       fillColor: _inputBg,
                       border: OutlineInputBorder(
@@ -1768,7 +1969,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                         _uploadingResume
                             ? 'Uploading...'
                             : (_resumeUrl.isNotEmpty ? 'Replace Resume File' : 'Upload PDF / Doc'),
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
                       ),
                     ),
                   ),
@@ -1791,7 +1992,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                                   (_resumeUrl.startsWith('data:')
                                       ? 'Uploaded Resume Document'
                                       : 'Resume Link Saved'),
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: _textColor,
@@ -1808,7 +2009,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                             ),
                             child: Text(
                               'View',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: const Color(0xFF0052FF),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12.5,
@@ -1824,7 +2025,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                             ),
                             child: Text(
                               'Remove',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: Colors.redAccent,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12.5,
@@ -1843,7 +2044,7 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
             // Tags section
             Text(
               'Skills & Tags',
-              style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: _textColor),
+              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: _textColor),
             ),
             const SizedBox(height: 8),
             Row(
@@ -1851,10 +2052,10 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
                 Expanded(
                   child: TextField(
                     controller: _tagController,
-                    style: GoogleFonts.outfit(color: _textColor, fontSize: 14),
+                    style: GoogleFonts.inter(color: _textColor, fontSize: 14),
                     decoration: InputDecoration(
                       hintText: 'Add a tag (e.g. Designer, Flutter)',
-                      hintStyle: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13),
+                      hintStyle: GoogleFonts.inter(color: _subtitleColor, fontSize: 13),
                       filled: true,
                       fillColor: _inputBg,
                       border: OutlineInputBorder(
@@ -1889,12 +2090,41 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
               children: List.generate(_profile.tags.length, (index) {
                 final tag = _profile.tags[index];
                 return Chip(
-                  label: Text(tag.text, style: GoogleFonts.outfit(color: _textColor, fontSize: 12.5)),
-                  backgroundColor: _isLight ? const Color(0xFFEEF2F6) : const Color(0xFF1E2235),
+                  label: Text(tag.text, style: GoogleFonts.inter(color: _textColor, fontSize: 12.5)),
+                  backgroundColor: _isLight ? const Color(0xFFF0F2F5) : const Color(0xFF232833),
                   deleteIcon: const Icon(Icons.close, size: 14),
                   onDeleted: () => _removeTag(index),
                 );
               }),
+            ),
+            // Save Changes Button
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0052FF),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _saving ? null : _saveProfile,
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : Text(
+                        'Save Changes',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+              ),
             ),
             const SizedBox(height: 40),
           ],
@@ -1914,14 +2144,14 @@ class _ProfileDetailsSettingsScreenState extends State<ProfileDetailsSettingsScr
       children: [
         Text(
           label,
-          style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.w600, color: _textColor),
+          style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w600, color: _textColor),
         ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboardType,
-          style: GoogleFonts.outfit(color: _textColor, fontSize: 14),
+          style: GoogleFonts.inter(color: _textColor, fontSize: 14),
           decoration: InputDecoration(
             filled: true,
             fillColor: _inputBg,

@@ -213,7 +213,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         decoration: BoxDecoration(
-          color: isLight ? Colors.white : const Color(0xFF0F1122),
+          color: isLight ? Colors.white : const Color(0xFF14171E),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.all(24),
@@ -231,18 +231,18 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
             const SizedBox(height: 18),
             Text(
               'Connection Options',
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                color: isLight ? const Color(0xFF101318) : Colors.white,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               'Manage your connection with ${_profile!.name.isNotEmpty ? _profile!.name : _profile!.username}',
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 fontSize: 13,
-                color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color: isLight ? const Color(0xFF646B76) : const Color(0xFF9AA1AC),
               ),
             ),
             const SizedBox(height: 20),
@@ -252,7 +252,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                 icon: const Icon(Icons.person_remove_alt_1_rounded, size: 16),
                 label: Text(
                   'Remove Connection',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
                 ),
                 onPressed: () {
                   Navigator.pop(context);
@@ -283,7 +283,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isLight ? Colors.white : const Color(0xFF13131F),
+        backgroundColor: isLight ? Colors.white : const Color(0xFF14171E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
@@ -292,10 +292,10 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
             Flexible(
               child: Text(
                 'Remove Connection',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
-                  color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                  color: isLight ? const Color(0xFF101318) : Colors.white,
                 ),
               ),
             ),
@@ -303,16 +303,16 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
         ),
         content: Text(
           'Are you sure you want to remove $name from your connections? This action cannot be undone.',
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             fontSize: 14,
             height: 1.5,
-            color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+            color: isLight ? const Color(0xFF646B76) : const Color(0xFF9AA1AC),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
+            child: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           ),
           ElevatedButton.icon(
             onPressed: () {
@@ -320,7 +320,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
               _removeConnection();
             },
             icon: const Icon(Icons.person_remove_alt_1_rounded, size: 16, color: Colors.white),
-            label: Text('Remove', style: GoogleFonts.outfit(fontWeight: FontWeight.w700, color: Colors.white)),
+            label: Text('Remove', style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white)),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -519,7 +519,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
     final bg = theme.background;
     final colors = theme.colors;
 
-    final bgColor = _parseHex(colors.background, const Color(0xFF0F172A));
+    final bgColor = _parseHex(colors.background, const Color(0xFF101318));
     final primaryColor = _parseHex(colors.primary, const Color(0xFF6366F1));
     final accentColor = _parseHex(colors.accent, const Color(0xFF10B981));
     final secondaryColor = _parseHex(colors.secondary, const Color(0xFF8B5CF6));
@@ -716,7 +716,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
+          color: const Color(0xFF101318),
           borderRadius: BorderRadius.circular(12),
         ),
         child: const Icon(Icons.link, color: Colors.white, size: 22),
@@ -756,7 +756,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                     children: [
                       Text(
                         platform,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: textColor,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -765,7 +765,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                       if (link.handle != null && link.handle.isNotEmpty)
                         Text(
                           link.handle,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: subtextColor,
                             fontSize: 13,
                           ),
@@ -795,7 +795,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
     final avatar = themeSettings.avatar;
 
     // Background and theme colors
-    final isDarkBg = _parseHex(colors.background, const Color(0xFF0F172A)).computeLuminance() < 0.5;
+    final isDarkBg = _parseHex(colors.background, const Color(0xFF101318)).computeLuminance() < 0.5;
 
     // Card Colors & Radii
     double cardRadius = 24.0;
@@ -813,9 +813,9 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
         ? Colors.white 
         : Colors.white;
 
-    final textColor = isDarkBg ? Colors.white : const Color(0xFF0F172A);
-    final subtextColor = isDarkBg ? Colors.white.withValues(alpha: 0.75) : const Color(0xFF64748B);
-    final primaryBtnColor = _parseHex(colors.primary, const Color(0xFF0F172A));
+    final textColor = isDarkBg ? Colors.white : const Color(0xFF101318);
+    final subtextColor = isDarkBg ? Colors.white.withValues(alpha: 0.75) : const Color(0xFF646B76);
+    final primaryBtnColor = _parseHex(colors.primary, const Color(0xFF101318));
 
     // Avatar shape
     BoxShape avatarShape = BoxShape.circle;
@@ -830,7 +830,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
 
     debugPrint('[PROFILE-08] Building dynamic background');
     return Scaffold(
-      backgroundColor: _parseHex(colors.background, const Color(0xFF0F172A)),
+      backgroundColor: _parseHex(colors.background, const Color(0xFF101318)),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -975,7 +975,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                             child: Text(
                                               _profile!.name,
                                               textAlign: TextAlign.center,
-                                              style: GoogleFonts.outfit(
+                                              style: GoogleFonts.inter(
                                                 color: textColor,
                                                 fontSize: 24,
                                                 fontWeight: FontWeight.bold,
@@ -993,7 +993,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                       Text(
                                         _getRolesSubtitle(),
                                         textAlign: TextAlign.center,
-                                        style: GoogleFonts.outfit(
+                                        style: GoogleFonts.inter(
                                           color: subtextColor,
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w400,
@@ -1011,7 +1011,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                             _profile!.location != null && _profile!.location!.isNotEmpty
                                                 ? _profile!.location!
                                                 : 'Kochi',
-                                            style: GoogleFonts.outfit(
+                                            style: GoogleFonts.inter(
                                               color: subtextColor,
                                               fontSize: 13,
                                             ),
@@ -1040,7 +1040,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                                 icon: const Icon(Icons.bookmark_outline, size: 18),
                                                 label: Text(
                                                   'Save Contact',
-                                                  style: GoogleFonts.outfit(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.bold,
                                                   ),
@@ -1090,15 +1090,15 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                           tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                                           title: Text(
                                             'About Me',
-                                            style: GoogleFonts.outfit(
-                                              color: const Color(0xFF0F172A),
+                                            style: GoogleFonts.inter(
+                                              color: const Color(0xFF101318),
                                               fontSize: 16,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
                                           trailing: Icon(
                                             _aboutOpen ? Icons.keyboard_arrow_up : Icons.chevron_right,
-                                            color: const Color(0xFF64748B),
+                                            color: const Color(0xFF646B76),
                                           ),
                                           children: [
                                             Padding(
@@ -1107,7 +1107,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                                 _profile!.bio.isNotEmpty 
                                                     ? _profile!.bio 
                                                     : 'A passionate graphic designer dedicated to creating visually compelling brands and meaningful digital experiences. Specializing in brand identity, UI/UX design, social media creatives, and visual storytelling.',
-                                                style: GoogleFonts.outfit(
+                                                style: GoogleFonts.inter(
                                                   color: const Color(0xFF475569),
                                                   fontSize: 14,
                                                   height: 1.55,
@@ -1139,15 +1139,15 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                           tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                                           title: Text(
                                             'Contact',
-                                            style: GoogleFonts.outfit(
-                                              color: const Color(0xFF0F172A),
+                                            style: GoogleFonts.inter(
+                                              color: const Color(0xFF101318),
                                               fontSize: 16,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
                                           trailing: Icon(
                                             _contactOpen ? Icons.keyboard_arrow_up : Icons.chevron_right,
-                                            color: const Color(0xFF64748B),
+                                            color: const Color(0xFF646B76),
                                           ),
                                           children: [
                                             Padding(
@@ -1160,25 +1160,25 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                                       leading: const Icon(Icons.location_on, color: Color(0xFFEF4444)),
                                                       title: Text(
                                                         _profile!.location!, 
-                                                        style: GoogleFonts.outfit(fontSize: 14),
+                                                        style: GoogleFonts.inter(fontSize: 14),
                                                       ),
-                                                      trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF64748B)),
+                                                      trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF646B76)),
                                                       onTap: () => _launchMaps(_profile!.location!),
                                                     ),
                                                   if (_profile!.phone != null && _profile!.phone!.isNotEmpty)
                                                     ListTile(
                                                       contentPadding: EdgeInsets.zero,
-                                                      leading: const Icon(Icons.phone, color: Color(0xFF0F172A)),
-                                                      title: Text(_profile!.phone!, style: GoogleFonts.outfit(fontSize: 14)),
-                                                      trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF64748B)),
+                                                      leading: const Icon(Icons.phone, color: Color(0xFF101318)),
+                                                      title: Text(_profile!.phone!, style: GoogleFonts.inter(fontSize: 14)),
+                                                      trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF646B76)),
                                                       onTap: () => _launchPhone(_profile!.phone!),
                                                     ),
                                                   if (_profile!.whatsapp != null && _profile!.whatsapp!.isNotEmpty)
                                                     ListTile(
                                                       contentPadding: EdgeInsets.zero,
                                                       leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
-                                                      title: Text(_profile!.whatsapp!, style: GoogleFonts.outfit(fontSize: 14)),
-                                                      trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF64748B)),
+                                                      title: Text(_profile!.whatsapp!, style: GoogleFonts.inter(fontSize: 14)),
+                                                      trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF646B76)),
                                                       onTap: () => _launchWhatsApp(_profile!.whatsapp!),
                                                     ),
                                                 ],
@@ -1204,8 +1204,8 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                             child: _buildSocialWidget(
                                               link, 
                                               accordionCardBg, 
-                                              const Color(0xFF0F172A), 
-                                              const Color(0xFF64748B), 
+                                              const Color(0xFF101318), 
+                                              const Color(0xFF646B76), 
                                               cardRadius
                                             ),
                                           )),
@@ -1220,8 +1220,8 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                               color: '#E4405F',
                                             ),
                                             accordionCardBg,
-                                            const Color(0xFF0F172A),
-                                            const Color(0xFF64748B),
+                                            const Color(0xFF101318),
+                                            const Color(0xFF646B76),
                                             cardRadius,
                                           ),
                                         ],
@@ -1266,7 +1266,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                       buttonText = 'Connect with ${_profile!.name}';
                                       pillBg = Colors.white;
                                       pillBorder = Colors.black.withValues(alpha: 0.08);
-                                      contentColor = const Color(0xFF0F172A);
+                                      contentColor = const Color(0xFF101318);
                                       statusIcon = Icons.bolt_rounded;
                                     }
 
@@ -1301,7 +1301,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                                     height: 24,
                                                     child: CircularProgressIndicator(
                                                       strokeWidth: 2.5,
-                                                      color: Color(0xFF0F172A),
+                                                      color: Color(0xFF101318),
                                                     ),
                                                   )
                                                 : Row(
@@ -1317,7 +1317,7 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                                       const SizedBox(width: 8),
                                                       Text(
                                                         buttonText,
-                                                        style: GoogleFonts.outfit(
+                                                        style: GoogleFonts.inter(
                                                           color: contentColor,
                                                           fontSize: 16,
                                                           fontWeight: FontWeight.bold,
@@ -1367,19 +1367,19 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
                                   const SizedBox(height: 16),
                                   Text(
                                     'Unable to Load Profile',
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF101318),
                                     ),
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
                                     _error!,
                                     textAlign: TextAlign.center,
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       fontSize: 14,
-                                      color: const Color(0xFF64748B),
+                                      color: const Color(0xFF646B76),
                                     ),
                                   ),
                                   const SizedBox(height: 20),

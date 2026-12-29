@@ -39,18 +39,8 @@ export async function ensureUserSetup(userId: number, email: string, name: strin
             });
           }
 
-          // Ensure User.profileReady flag is true
-          const existingUser = await tx.user.findUnique({
-            where: { id: userId }
-          });
-          if (existingUser && !existingUser.profileReady && !isGoogle) {
-            console.log(`[AUTH] Updating profileReady flag to true for existing userId=${userId}`);
-            await tx.user.update({
-              where: { id: userId },
-              data: { profileReady: true }
-            });
-          }
-
+          // Preserve existing user.profileReady status — never auto-mark
+          // incomplete accounts as ready without explicit onboarding completion.
           return existingProfile;
         }
 
@@ -78,26 +68,18 @@ export async function ensureUserSetup(userId: number, email: string, name: strin
           console.log(`[AUTH] Username target in-transaction occupied. Adjusting target to @${currentUsername}`);
         }
 
-        // 3. Create profile
+        // 3. Create clean minimal profile (no fake bio or placeholder tags)
         const profile = await tx.profile.create({
           data: {
             userId,
             username: currentUsername,
             name: name || base,
-            bio: "I design meaningful experiences.",
-            tagline: "Let's connect!",
+            bio: '',
+            tagline: '',
             avatar: '/profile_avatar.png',
             diamonds: '0',
             isPremium: false,
             tapCount: 0,
-            tags: {
-              createMany: {
-                data: [
-                  { text: 'Creator', type: 'role' },
-                  { text: 'Earth', type: 'location' }
-                ]
-              }
-            }
           }
         });
         console.log(`[AUTH] Profile successfully created for userId=${userId} with username=@${currentUsername}`);
@@ -108,16 +90,8 @@ export async function ensureUserSetup(userId: number, email: string, name: strin
         });
         console.log(`[AUTH] SharingSettings successfully created for userId=${userId}`);
 
-        // 5. Update user's profileReady flag
-        if (!isGoogle) {
-          await tx.user.update({
-            where: { id: userId },
-            data: { profileReady: true }
-          });
-          console.log(`[AUTH] User profileReady set to true for userId=${userId}`);
-        } else {
-          console.log(`[AUTH] User profileReady left as false for Google User userId=${userId}`);
-        }
+        // 5. Leave User.profileReady as false until mandatory onboarding completes
+        console.log(`[AUTH] User profileReady left false pending onboarding for userId=${userId}`);
 
         return profile;
       });

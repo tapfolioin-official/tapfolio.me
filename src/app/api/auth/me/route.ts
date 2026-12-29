@@ -25,6 +25,7 @@ export const GET = withTransactionSecurity(async (request: Request) => {
         id: true,
         name: true,
         email: true,
+        profileReady: true,
         profile: {
           include: {
             tags: true,

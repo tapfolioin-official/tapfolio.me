@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'core/design_system/design_system.dart';
+import 'core/motion/app_motion.dart';
 import 'services/api_service.dart';
 import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
@@ -9,6 +10,7 @@ import 'core/widget/tapfolio_widget_service.dart';
 import 'core/widget/widget_deep_link_handler.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_navigation_shell.dart';
+import 'screens/profile_setup_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/connect_screen.dart';
 import 'screens/connections_screen.dart';
@@ -126,6 +128,7 @@ class _MyAppState extends State<MyApp> {
   bool _showSplash = true;
   bool _checkingAuth = true;
   bool _isAuthenticated = false;
+  bool _needsProfileSetup = false;
 
   @override
   void initState() {
@@ -147,28 +150,36 @@ class _MyAppState extends State<MyApp> {
         });
       } else {
         debugPrint(
-          '[TRACE] _checkInitialAuth: JWT present, validating via getMe.',
+          '[TRACE] _checkInitialAuth: JWT present — entering shell immediately and validating in background.',
         );
-        // Validate the stored JWT against the server
-        final user = await _apiService.getMe();
-        debugPrint(
-          '[TRACE] _checkInitialAuth: getMe user result = ${user?.email}',
-        );
+        // Never block SplashScreen on network latency; validate session in background.
         if (mounted) {
           setState(() {
-            _isAuthenticated = user != null;
+            _isAuthenticated = true;
             _checkingAuth = false;
           });
         }
+        // Validate the stored JWT against the server asynchronously
+        final user = await _apiService.getMe().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => null,
+        );
+        debugPrint(
+          '[TRACE] _checkInitialAuth: background getMe user result = ${user?.email}',
+        );
         if (user != null) {
-          debugPrint(
-            '[TRACE] _checkInitialAuth: Valid user session found, calling registerToken.',
-          );
+          if (mounted) {
+            setState(() {
+              _needsProfileSetup = !user.profileReady;
+            });
+          }
           PushNotificationService().registerToken();
-        } else {
+        } else if (!_apiService.isAuthenticated && mounted) {
+          // Only log out if server explicitly invalidated/cleared the JWT (e.g., 401)
           debugPrint(
-            '[TRACE] _checkInitialAuth: getMe returned null — JWT may be expired.',
+            '[TRACE] _checkInitialAuth: JWT invalidated — redirecting to LoginScreen.',
           );
+          _handleLogout();
         }
       }
     } catch (e, stack) {
@@ -186,12 +197,35 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  void _handleLoginSuccess() {
+  Future<void> _handleLoginSuccess() async {
     debugPrint(
-      '[TRACE] _handleLoginSuccess() triggered. Rebuilding to show MainNavigationShell.',
+      '[TRACE] _handleLoginSuccess() triggered. Checking server-authoritative profileReady flag.',
     );
+    bool needsSetup = false;
+    try {
+      final user = await _apiService.getMe().timeout(
+        const Duration(seconds: 6),
+        onTimeout: () => null,
+      );
+      if (user != null) {
+        needsSetup = !user.profileReady;
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
     setState(() {
       _isAuthenticated = true;
+      _needsProfileSetup = needsSetup;
+    });
+    if (!needsSetup) {
+      WidgetDeepLinkHandler().resumePendingRoute();
+    }
+  }
+
+  void _handleSetupComplete() {
+    if (!mounted) return;
+    setState(() {
+      _needsProfileSetup = false;
     });
     WidgetDeepLinkHandler().resumePendingRoute();
   }
@@ -203,6 +237,7 @@ class _MyAppState extends State<MyApp> {
     TapfolioWidgetService().clearWidgetData();
     setState(() {
       _isAuthenticated = false;
+      _needsProfileSetup = false;
     });
   }
 
@@ -213,23 +248,8 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       themeMode: ThemeMode.light,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        primaryColor: const Color(0xFF0052FF),
-        scaffoldBackgroundColor: const Color(0xFFF3F4F6),
-        textTheme: GoogleFonts.outfitTextTheme(
-          ThemeData.light().textTheme.apply(
-            bodyColor: const Color(0xFF1F2937),
-            displayColor: const Color(0xFF111827),
-          ),
-        ),
-        colorScheme: const ColorScheme.light(
-          primary: Color(0xFF0052FF),
-          secondary: Color(0xFFD946EF),
-          surface: Colors.white,
-          error: Colors.redAccent,
-        ),
-      ),
+      theme: TfTheme.light(),
+      darkTheme: TfTheme.dark(),
       onGenerateRoute: (settings) {
         if (settings.name == '/public-profile') {
           final username = settings.arguments as String? ?? '';
@@ -268,8 +288,11 @@ class _MyAppState extends State<MyApp> {
   }
 
   Widget _buildHome() {
+    final Widget activeChild;
     if (_showSplash) {
-      return SplashScreen(
+      activeChild = SplashScreen(
+        key: const ValueKey('splash'),
+        isInitializing: _checkingAuth,
         onComplete: () {
           if (mounted) {
             setState(() {
@@ -278,21 +301,42 @@ class _MyAppState extends State<MyApp> {
           }
         },
       );
-    }
-
-    if (_checkingAuth) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF3F4F6),
-        body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+    } else if (_checkingAuth) {
+      activeChild = Scaffold(
+        key: const ValueKey('auth-loading'),
+        backgroundColor: TfColors.background(context),
+        body: const Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: TfColors.primary,
+          ),
         ),
+      );
+    } else if (_isAuthenticated && _needsProfileSetup) {
+      activeChild = KeyedSubtree(
+        key: const ValueKey('profile-setup'),
+        child: ProfileSetupScreen(
+          onSetupComplete: _handleSetupComplete,
+          onLogout: _handleLogout,
+        ),
+      );
+    } else if (_isAuthenticated) {
+      activeChild = KeyedSubtree(
+        key: const ValueKey('shell'),
+        child: MainNavigationShell(onLogout: _handleLogout),
+      );
+    } else {
+      activeChild = KeyedSubtree(
+        key: const ValueKey('login'),
+        child: LoginScreen(onLoginSuccess: _handleLoginSuccess),
       );
     }
 
-    if (_isAuthenticated) {
-      return MainNavigationShell(onLogout: _handleLogout);
-    }
-
-    return LoginScreen(onLoginSuccess: _handleLoginSuccess);
+    return AnimatedSwitcher(
+      duration: TfMotionConfig.resolve(context, TfMotionDurations.page),
+      switchInCurve: TfMotionCurves.enter,
+      switchOutCurve: TfMotionCurves.exit,
+      child: activeChild,
+    );
   }
 }

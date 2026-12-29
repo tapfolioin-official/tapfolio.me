@@ -8,6 +8,8 @@ import '../models/pending_request.dart';
 import '../services/api_service.dart';
 import '../widgets/connection_permission_sheet.dart';
 import '../core/utils/color_parser.dart';
+import '../core/design_system/design_system.dart';
+import '../core/motion/app_motion.dart';
 import '../core/utils/image_helper.dart';
 import '../widgets/connection_visibility_sheet.dart';
 import 'analytics_screen.dart';
@@ -34,10 +36,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
   bool _loadingConnections = true;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF1F2937) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF4B5563) : Colors.white60;
-  Color get _cardBg => _isLight ? Colors.white : Colors.white.withValues(alpha: 0.03);
-  Color get _cardBorder => _isLight ? Colors.black12 : Colors.white.withValues(alpha: 0.06);
+  Color get _textColor => TfColors.textPrimary(context);
+  Color get _subtitleColor => TfColors.textSecondary(context);
+  Color get _cardBg => TfColors.background(context);
+  Color get _cardBorder => TfColors.border(context);
 
   Timer? _refreshTimer;
 
@@ -134,14 +136,14 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
   Widget build(BuildContext context) {
     debugPrint('[TRACE-CONNECTIONS] build() called.');
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF3F4F6) : const Color(0xFF06070D),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       appBar: AppBar(
-        backgroundColor: _isLight ? Colors.white : const Color(0xFF0F1122),
+        backgroundColor: _isLight ? const Color(0xFFFFFFFF) : const Color(0xFF0C0E12),
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
           'Connections',
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             fontSize: 22,
             fontWeight: FontWeight.w800,
             color: _textColor,
@@ -164,7 +166,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             child: Container(
               height: 44,
               decoration: BoxDecoration(
-                color: _isLight ? const Color(0xFFF3F4F6) : const Color(0xFF1E293B),
+                color: _isLight ? const Color(0xFFF6F7F9) : const Color(0xFF14171E),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: TabBar(
@@ -183,8 +185,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 indicatorSize: TabBarIndicatorSize.tab,
                 labelColor: Colors.white,
                 unselectedLabelColor: _isLight ? const Color(0xFF6B7280) : const Color(0xFF9CA3AF),
-                labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
-                unselectedLabelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w500, fontSize: 14),
+                labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+                unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
                 dividerColor: Colors.transparent,
                 tabs: [
                   const Tab(text: 'My Connections'),
@@ -203,7 +205,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                             ),
                             child: Text(
                               '${_pending.length}',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: Colors.white,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -242,11 +244,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
     if (_pending.isEmpty) {
       return _emptyState(Icons.inbox_outlined, 'No pending requests', 'When someone wants to connect, it\'ll show up here.');
     }
-    return RefreshIndicator(
-      color: const Color(0xFF0052FF),
-      onRefresh: _refresh,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+    return SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,7 +256,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               children: [
                 Text(
                   'Connection Request',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _textColor,
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -268,7 +267,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                   children: [
                     Text(
                       '${_currentRequestIndex + 1} of ${_pending.length}',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _subtitleColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
@@ -310,8 +309,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   double _calculateCardHeight(PendingRequest req) {
@@ -332,7 +330,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
         width: 30,
         height: 30,
         decoration: BoxDecoration(
-          color: _isLight ? const Color(0xFFF3F4F6) : Colors.white.withValues(alpha: 0.06),
+          color: _isLight ? const Color(0xFFF6F7F9) : Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: _cardBorder),
         ),
@@ -380,7 +378,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
           Text(
             req.requesterName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _textColor,
               fontWeight: FontWeight.w800,
               fontSize: 20,
@@ -394,7 +392,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: _subtitleColor,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
@@ -418,7 +416,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 icon: Icons.people_alt_rounded,
                 value: '${req.requesterConnectionCount}',
                 label: 'Mutual',
-                color: const Color(0xFF5B4CFF),
+                color: const Color(0xFF0052FF),
               ),
               const SizedBox(width: 10),
               _buildStatPill(
@@ -437,7 +435,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: _isLight
-                    ? const Color(0xFFF8FAFC)
+                    ? const Color(0xFFF6F7F9)
                     : Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: _cardBorder),
@@ -454,7 +452,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                         roleText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: _textColor,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -481,7 +479,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                         locationText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: _textColor,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -500,7 +498,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               alignment: Alignment.centerLeft,
               child: Text(
                 'About',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _textColor,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -514,7 +512,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 req.requesterTagline,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _subtitleColor,
                   fontSize: 13,
                   height: 1.5,
@@ -531,7 +529,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               children: [
                 Text(
                   'Skills & Interests',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _textColor,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -540,8 +538,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 if (roleTags.length > 6)
                   Text(
                     'View all',
-                    style: GoogleFonts.outfit(
-                      color: const Color(0xFF5B4CFF),
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFF0052FF),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -561,23 +559,23 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                   decoration: BoxDecoration(
                     color: _isLight
                         ? const Color(0xFFF0EDFF)
-                        : const Color(0xFF5B4CFF).withValues(alpha: 0.10),
+                        : const Color(0xFF0052FF).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: const Color(0xFF5B4CFF).withValues(alpha: 0.15),
+                      color: const Color(0xFF0052FF).withValues(alpha: 0.15),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.description_outlined,
-                          size: 12, color: const Color(0xFF5B4CFF)),
+                          size: 12, color: const Color(0xFF0052FF)),
                       const SizedBox(width: 5),
                       Text(
                         cleanText,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           fontSize: 11.5,
-                          color: const Color(0xFF5B4CFF),
+                          color: const Color(0xFF0052FF),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -595,7 +593,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               children: [
                 Text(
                   'Mutual Connections (${req.requesterConnectionCount})',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _textColor,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -638,7 +636,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                             height: 28,
                             decoration: BoxDecoration(
                               color: _isLight
-                                  ? const Color(0xFFE2E8F0)
+                                  ? const Color(0xFFE7E9ED)
                                   : Colors.white.withValues(alpha: 0.10),
                               shape: BoxShape.circle,
                               border: Border.all(color: _cardBg, width: 2),
@@ -646,7 +644,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                             child: Center(
                               child: Text(
                                 '+${req.requesterConnectionCount - 4}',
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   color: _subtitleColor,
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
@@ -678,7 +676,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                         color: const Color(0xFFEF4444)),
                     label: Text(
                       'Reject',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                         color: const Color(0xFFEF4444),
@@ -704,13 +702,13 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF5B4CFF), Color(0xFF7C6FFF)],
+                      colors: [Color(0xFF003ED1), Color(0xFF1D78FF)],
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF5B4CFF).withValues(alpha: 0.30),
+                        color: const Color(0xFF0052FF).withValues(alpha: 0.30),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -722,7 +720,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                         size: 20, color: Colors.white),
                     label: Text(
                       'Accept',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                         color: Colors.white,
@@ -756,7 +754,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: _isLight
-            ? const Color(0xFFF8FAFC)
+            ? const Color(0xFFF6F7F9)
             : Colors.white.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _cardBorder),
@@ -770,7 +768,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               const SizedBox(width: 5),
               Text(
                 value,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: color,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -781,7 +779,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
           const SizedBox(height: 2),
           Text(
             label,
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _subtitleColor,
               fontSize: 10.5,
               fontWeight: FontWeight.w500,
@@ -846,13 +844,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
       }
     }).toList();
 
-    return RefreshIndicator(
-      color: const Color(0xFF0052FF),
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
+    return ListView(
+        physics: const ClampingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           // ── 1. Total Connections & View Insights Banner ──────────────────
@@ -862,9 +855,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [
-                  Color(0xFF1E3A8A),
+                  Color(0xFF003ED1),
                   Color(0xFF0052FF),
-                  Color(0xFF2563EB),
+                  Color(0xFF1D78FF),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -899,7 +892,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                     children: [
                       Text(
                         '$totalCount Total Connections',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -908,7 +901,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                       const SizedBox(height: 2),
                       Text(
                         '$withContactCount contacts • Verified network',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: Colors.white70,
                           fontSize: 11.5,
                         ),
@@ -946,7 +939,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                       children: [
                         Text(
                           'View Insights',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: const Color(0xFF0052FF),
                             fontWeight: FontWeight.bold,
                             fontSize: 11.5,
@@ -988,10 +981,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               child: TextField(
                 controller: _searchController,
                 onChanged: (val) => setState(() => _searchQuery = val),
-                style: GoogleFonts.outfit(color: _textColor, fontSize: 14),
+                style: GoogleFonts.inter(color: _textColor, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: 'Search connections by name, role, skill...',
-                  hintStyle: GoogleFonts.outfit(
+                  hintStyle: GoogleFonts.inter(
                       color: _subtitleColor, fontSize: 13),
                   prefixIcon: const Icon(
                     Icons.search_rounded,
@@ -1020,16 +1013,16 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
+              physics: const ClampingScrollPhysics(),
               child: Row(
                 children: [
                   _buildFilterChip('All', 'All ($totalCount)'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('Contacts', '📞 Contacts ($withContactCount)'),
+                  _buildFilterChip('Contacts', 'Contacts ($withContactCount)'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('Links', '🔗 With Links ($withLinksCount)'),
+                  _buildFilterChip('Links', 'With Links ($withLinksCount)'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('Recent', '⚡ Recent'),
+                  _buildFilterChip('Recent', 'Recent'),
                 ],
               ),
             ),
@@ -1053,7 +1046,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                     const SizedBox(height: 12),
                     Text(
                       'No matching connections found',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -1062,7 +1055,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                     const SizedBox(height: 4),
                     Text(
                       'Try searching for another name, role or reset filters.',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _subtitleColor,
                         fontSize: 13,
                       ),
@@ -1092,16 +1085,18 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: [
-                  for (final conn in filtered) ...[
-                    _buildConnectionCard(conn),
+                  for (int i = 0; i < filtered.length; i++) ...[
+                    TfStaggeredReveal(
+                      index: i.clamp(0, 6),
+                      child: _buildConnectionCard(filtered[i]),
+                    ),
                     const SizedBox(height: 12),
                   ],
                 ],
               ),
             ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildFilterChip(String filterKey, String label) {
@@ -1114,7 +1109,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
         }
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: TfMotionConfig.resolve(context, TfMotionDurations.micro),
+        curve: TfMotionCurves.enter,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: active
@@ -1137,7 +1133,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
         ),
         child: Text(
           label,
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             color: active
                 ? Colors.white
                 : (_isLight ? const Color(0xFF374151) : Colors.white70),
@@ -1200,7 +1196,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 children: [
                   Text(
                     other.name ?? 'Anonymous',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _textColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
@@ -1211,7 +1207,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                     other.tagline.isNotEmpty ? other.tagline : 'No tagline',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _subtitleColor,
                       fontSize: 12,
                     ),
@@ -1234,7 +1230,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                             ),
                             child: Text(
                               t.text,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
                                 color: isLoc ? const Color(0xFF10b981) : const Color(0xFF0052FF),
@@ -1283,7 +1279,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         decoration: BoxDecoration(
-          color: _isLight ? Colors.white : const Color(0xFF0F1122),
+          color: _isLight ? Colors.white : const Color(0xFF14171E),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.all(24),
@@ -1300,10 +1296,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             ),
             const SizedBox(height: 14),
             Text(other.name ?? 'Anonymous',
-              style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: _textColor)),
+              style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: _textColor)),
             if (other.tagline.isNotEmpty)
               Text(other.tagline,
-                style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13)),
+                style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13)),
             const SizedBox(height: 20),
             Divider(color: _cardBorder),
             if (other.email != null && other.email!.isNotEmpty) _detailRow(Icons.email_outlined, other.email!),
@@ -1317,7 +1313,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Shared Links', style: GoogleFonts.outfit(color: _textColor, fontSize: 14, fontWeight: FontWeight.bold)),
+                child: Text('Shared Links', style: GoogleFonts.inter(color: _textColor, fontSize: 14, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -1332,7 +1328,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: _isLight ? const Color(0xFFF9FAFB) : Colors.white.withValues(alpha: 0.02),
+                        color: _isLight ? const Color(0xFFF6F7F9) : Colors.white.withValues(alpha: 0.02),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: cardColor.withValues(alpha: 0.3)),
                       ),
@@ -1345,8 +1341,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(link.platform, style: GoogleFonts.outfit(color: _textColor, fontSize: 12, fontWeight: FontWeight.bold)),
-                              Text(link.handle, style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 10)),
+                              Text(link.platform, style: GoogleFonts.inter(color: _textColor, fontSize: 12, fontWeight: FontWeight.bold)),
+                              Text(link.handle, style: GoogleFonts.inter(color: _subtitleColor, fontSize: 10)),
                             ],
                           ),
                         ],
@@ -1370,7 +1366,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                   _showVisibilitySettings(conn);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isLight ? const Color(0xFFF3F4F6) : Colors.white.withValues(alpha: 0.05),
+                  backgroundColor: _isLight ? const Color(0xFFF6F7F9) : Colors.white.withValues(alpha: 0.05),
                   foregroundColor: _subtitleColor,
                   side: BorderSide(color: _cardBorder),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1387,7 +1383,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 icon: const Icon(Icons.person_remove_alt_1_rounded, size: 16),
                 label: Text(
                   'Remove Connection',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
                 ),
                 onPressed: () {
                   Navigator.pop(context);
@@ -1415,7 +1411,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _isLight ? Colors.white : const Color(0xFF13131F),
+        backgroundColor: _isLight ? Colors.white : const Color(0xFF14171E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
@@ -1425,7 +1421,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             Flexible(
               child: Text(
                 'Remove Connection',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _textColor,
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -1436,7 +1432,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
         ),
         content: Text(
           'Are you sure you want to remove $otherName from your connections? This action cannot be undone.',
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             color: _subtitleColor,
             fontSize: 14,
             height: 1.5,
@@ -1447,7 +1443,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'Cancel',
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 color: _subtitleColor,
                 fontWeight: FontWeight.w600,
               ),
@@ -1462,7 +1458,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
                 size: 16, color: Colors.white),
             label: Text(
               'Remove',
-              style: GoogleFonts.outfit(
+              style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
@@ -1537,7 +1533,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
             Expanded(
               child: Text(
                 value,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _textColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
@@ -1568,10 +1564,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
           children: [
             Icon(icon, size: 64, color: _subtitleColor.withValues(alpha: 0.25)),
             const SizedBox(height: 16),
-            Text(title, style: GoogleFonts.outfit(color: _textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+            Text(title, style: GoogleFonts.inter(color: _textColor, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text(subtitle, textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(color: _subtitleColor.withValues(alpha: 0.5), fontSize: 13)),
+              style: GoogleFonts.inter(color: _subtitleColor.withValues(alpha: 0.5), fontSize: 13)),
           ],
         ),
       ),

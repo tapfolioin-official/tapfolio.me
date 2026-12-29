@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../core/design_system/design_system.dart';
 
-class InstantShareBanner extends StatelessWidget {
+/// Sleek, deep-cobalt quick-share card (modern fintech polish, no cartoon mockup).
+class InstantShareBanner extends StatefulWidget {
   final VoidCallback onShareNowTap;
 
   const InstantShareBanner({
@@ -11,135 +12,104 @@ class InstantShareBanner extends StatelessWidget {
   });
 
   @override
+  State<InstantShareBanner> createState() => _InstantShareBannerState();
+}
+
+class _InstantShareBannerState extends State<InstantShareBanner> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF2563EB),
-              Color(0xFF0052FF),
-              Color(0xFF1D4ED8),
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0052FF).withValues(alpha: 0.35),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // ── Left text & CTA ─────────────────────────────────────────────
-            Expanded(
-              flex: 62,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Share your card instantly',
-                    style: GoogleFonts.outfit(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Share your digital card with anyone, anywhere.',
-                    style: GoogleFonts.outfit(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 11.5,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      onShareNowTap();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0052FF),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 9,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                    child: Text(
-                      'Share Now',
-                      style: GoogleFonts.outfit(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
+      padding: const EdgeInsets.fromLTRB(TfSpacing.lg, TfSpacing.sm, TfSpacing.lg, TfSpacing.sm),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          HapticFeedback.lightImpact();
+          widget.onShareNowTap();
+        },
+        child: AnimatedScale(
+          scale: _pressed ? 0.98 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutCubic,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0F172A), Color(0xFF0052FF)],
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: TfColors.primary.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-
-            const SizedBox(width: 10),
-
-            // ── Right: Mini Phone with QR Mockup ────────────────────────────
-            Expanded(
-              flex: 38,
-              child: Center(
-                child: Container(
-                  width: 80,
-                  height: 110,
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      width: 2,
+                      color: Colors.white.withValues(alpha: 0.18),
+                      width: 0.8,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
-                  padding: const EdgeInsets.all(6),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 22,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 14,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(2),
+                      Text(
+                        'Share instantly',
+                        style: TfTypography.titleSm(Colors.white).copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      const Icon(
-                        Icons.qr_code_rounded,
-                        color: Color(0xFF0052FF),
-                        size: 54,
+                      const SizedBox(height: 2),
+                      Text(
+                        'Show QR code or send your link',
+                        style: TfTypography.caption(
+                          Colors.white.withValues(alpha: 0.78),
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Share',
+                    style: TfTypography.captionMedium(TfColors.primary).copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

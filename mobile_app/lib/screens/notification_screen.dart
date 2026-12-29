@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/notification.dart';
+import '../core/motion/app_motion.dart';
 import '../services/api_service.dart';
 import 'public_profile_screen.dart';
 import 'connections_screen.dart';
@@ -20,11 +21,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final ApiService _api = ApiService();
   List<AppNotification> _notifications = [];
   bool _loading = true;
+  bool _unreadOnly = false;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF1F2937) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF4B5563) : Colors.white60;
-  Color get _cardBorder => _isLight ? Colors.black12 : Colors.white.withValues(alpha: 0.06);
+  Color get _textColor => _isLight ? const Color(0xFF101318) : Colors.white;
+  Color get _subtitleColor => _isLight ? const Color(0xFF646B76) : Colors.white60;
+  Color get _cardBorder => _isLight ? const Color(0xFFE4E9F2) : Colors.white.withValues(alpha: 0.06);
 
   // Track which notifications are being actioned (accept/reject) to show per-card loading
   final Set<int> _processingIds = {};
@@ -229,7 +231,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     switch (n.type) {
       case 'connection_request':
         icon = Icons.person_add_rounded;
-        color = const Color(0xFF6366F1);
+        color = const Color(0xFF0052FF);
         break;
       case 'connection_accepted':
         icon = Icons.check_circle_rounded;
@@ -264,20 +266,24 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasUnread = _notifications.any((n) => !n.isRead);
+    final unreadCount = _notifications.where((n) => !n.isRead).length;
+    final hasUnread = unreadCount > 0;
+    final visible = _unreadOnly
+        ? _notifications.where((n) => !n.isRead).toList()
+        : _notifications;
 
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF3F4F6) : const Color(0xFF06070D),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       appBar: AppBar(
-        backgroundColor: _isLight ? Colors.white : const Color(0xFF0F1122),
+        backgroundColor: _isLight ? Colors.white : const Color(0xFF14171E),
         elevation: 0,
         leading: BackButton(color: _textColor),
         title: Text(
           'Notifications',
-          style: GoogleFonts.outfit(
+          style: GoogleFonts.inter(
             color: _textColor,
-            fontWeight: FontWeight.w600,
-            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            fontSize: 19,
           ),
         ),
         actions: [
@@ -286,9 +292,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
               onPressed: _markAllRead,
               child: Text(
                 'Mark all read',
-                style: GoogleFonts.outfit(
-                  color: const Color(0xFF6366F1),
+                style: GoogleFonts.inter(
+                  color: const Color(0xFF0052FF),
                   fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -297,23 +304,66 @@ class _NotificationScreenState extends State<NotificationScreen> {
             onPressed: _load,
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(50),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Row(
+              children: [
+                _buildFilterPill('All', !_unreadOnly, () => setState(() => _unreadOnly = false)),
+                const SizedBox(width: 8),
+                _buildFilterPill(
+                  unreadCount > 0 ? 'Unread ($unreadCount)' : 'Unread',
+                  _unreadOnly,
+                  () => setState(() => _unreadOnly = true),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
       body: _loading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+              child: CircularProgressIndicator(color: Color(0xFF0052FF)),
             )
-          : _notifications.isEmpty
+          : visible.isEmpty
               ? _buildEmptyState()
-              : RefreshIndicator(
-                  color: const Color(0xFF6366F1),
-                  backgroundColor: _isLight ? Colors.white : const Color(0xFF0F1122),
-                  onRefresh: _load,
-                  child: ListView.builder(
-                    itemCount: _notifications.length,
+              : ListView.builder(
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: visible.length,
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemBuilder: (ctx, i) => _buildCard(_notifications[i]),
+                    itemBuilder: (ctx, i) => TfStaggeredReveal(
+                      index: i.clamp(0, 6),
+                      child: _buildCard(visible[i]),
+                    ),
                   ),
-                ),
+    );
+  }
+
+  Widget _buildFilterPill(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        decoration: BoxDecoration(
+          color: active
+              ? const Color(0xFF0052FF)
+              : (_isLight ? const Color(0xFFF4F7FC) : Colors.white.withValues(alpha: 0.06)),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: active ? const Color(0xFF0052FF) : _cardBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            color: active ? Colors.white : _subtitleColor,
+            fontSize: 13,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
     );
   }
 
@@ -326,19 +376,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+              color: const Color(0xFF0052FF).withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.notifications_outlined,
               size: 40,
-              color: Color(0xFF6366F1),
+              color: Color(0xFF0052FF),
             ),
           ),
           const SizedBox(height: 20),
           Text(
             'No notifications yet',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _textColor,
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -348,7 +398,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           Text(
             "We'll notify you whenever someone\nconnects with you.",
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _subtitleColor,
               fontSize: 14,
               height: 1.5,
@@ -375,17 +425,18 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: InkWell(
         onTap: () => _navigateFromNotification(notif),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
+          duration: TfMotionConfig.resolve(context, TfMotionDurations.standard),
+          curve: TfMotionCurves.enter,
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             color: notif.isRead
-                ? (_isLight ? Colors.white : const Color(0xFF0F1122))
-                : (_isLight ? const Color(0xFFEEF2F6) : const Color(0xFF1A1A2E)),
+                ? (_isLight ? Colors.white : const Color(0xFF14171E))
+                : (_isLight ? const Color(0xFFEEF3FF) : const Color(0xFF141F36)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: notif.isRead
                   ? _cardBorder
-                  : const Color(0xFF6366F1).withValues(alpha: 0.3),
+                  : const Color(0xFF0052FF).withValues(alpha: 0.3),
               width: 1,
             ),
           ),
@@ -406,7 +457,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           width: 10,
                           height: 10,
                           decoration: const BoxDecoration(
-                            color: Color(0xFF6366F1),
+                            color: Color(0xFF0052FF),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -424,7 +475,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           Expanded(
                             child: Text(
                               notif.title,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _textColor,
                                 fontWeight: notif.isRead
                                     ? FontWeight.w400
@@ -435,7 +486,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           ),
                           Text(
                             _timeAgo(notif.createdAt),
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: _subtitleColor.withValues(alpha: 0.6),
                               fontSize: 11,
                             ),
@@ -446,7 +497,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       // Message
                       Text(
                         notif.message,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: _subtitleColor,
                           fontSize: 13,
                           height: 1.4,
@@ -462,7 +513,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               width: 24,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                color: Color(0xFF6366F1),
+                                color: Color(0xFF0052FF),
                               ),
                             ),
                           )
@@ -484,7 +535,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   ),
                                   child: Text(
                                     'Decline',
-                                    style: GoogleFonts.outfit(fontSize: 13),
+                                    style: GoogleFonts.inter(fontSize: 13),
                                   ),
                                 ),
                               ),
@@ -493,7 +544,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 child: ElevatedButton(
                                   onPressed: () => _acceptRequest(notif),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF6366F1),
+                                    backgroundColor: const Color(0xFF0052FF),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 8),
@@ -504,7 +555,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   ),
                                   child: Text(
                                     'Accept',
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -529,7 +580,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 const SizedBox(width: 4),
                                 Text(
                                   'Accepted',
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     color: const Color(0xFF10B981),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -547,7 +598,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             ),
                             child: Text(
                               'Declined',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _subtitleColor,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,

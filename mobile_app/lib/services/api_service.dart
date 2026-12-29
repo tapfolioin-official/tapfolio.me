@@ -103,13 +103,22 @@ class ApiService {
       );
 
       final data = jsonDecode(response.body);
-      if (response.statusCode == 200 &&
-          data != null &&
-          data['success'] == true) {
-        return {'success': true, 'user': data['user']};
+      final isOk = response.statusCode >= 200 && response.statusCode < 300;
+      if (isOk && data != null && data['success'] == true) {
+        final hasSession =
+            (data['token'] is String && (data['token'] as String).isNotEmpty) ||
+            _storage.isAuthenticated;
+        return {
+          'success': true,
+          'statusCode': response.statusCode,
+          'hasSession': hasSession,
+          'user': data['user'],
+          'message': data['message'],
+        };
       }
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'error': data?['error'] ?? 'Registration failed.',
       };
     } catch (e) {
@@ -129,10 +138,15 @@ class ApiService {
       if (response.statusCode == 200 &&
           data != null &&
           data['success'] == true) {
-        return {'success': true, 'message': data['message']};
+        return {
+          'success': true,
+          'statusCode': response.statusCode,
+          'message': data['message'],
+        };
       }
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'error': data?['error'] ?? 'Failed to send OTP.',
       };
     } catch (e) {
@@ -152,10 +166,15 @@ class ApiService {
       if (response.statusCode == 200 &&
           data != null &&
           data['success'] == true) {
-        return {'success': true, 'message': data['message']};
+        return {
+          'success': true,
+          'statusCode': response.statusCode,
+          'message': data['message'],
+        };
       }
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'error': data?['error'] ?? 'Failed to resend OTP.',
       };
     } catch (e) {
@@ -175,10 +194,15 @@ class ApiService {
       if (response.statusCode == 200 &&
           data != null &&
           data['success'] == true) {
-        return {'success': true, 'message': data['message']};
+        return {
+          'success': true,
+          'statusCode': response.statusCode,
+          'message': data['message'],
+        };
       }
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'error': data?['error'] ?? 'Verification failed.',
       };
     } catch (e) {
@@ -198,10 +222,15 @@ class ApiService {
       if (response.statusCode == 200 &&
           data != null &&
           data['success'] == true) {
-        return {'success': true, 'message': data['message']};
+        return {
+          'success': true,
+          'statusCode': response.statusCode,
+          'message': data['message'],
+        };
       }
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'error': data?['error'] ?? 'Failed to send OTP.',
       };
     } catch (e) {
@@ -221,10 +250,15 @@ class ApiService {
       if (response.statusCode == 200 &&
           data != null &&
           data['success'] == true) {
-        return {'success': true, 'message': data['message']};
+        return {
+          'success': true,
+          'statusCode': response.statusCode,
+          'message': data['message'],
+        };
       }
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'error': data?['error'] ?? 'Verification failed.',
       };
     } catch (e) {
@@ -406,6 +440,17 @@ class ApiService {
     return null;
   }
 
+  /// Synchronously returns cached own profile (if available) for instant startup rendering.
+  Profile? getCachedProfile() {
+    try {
+      final cached = _cache.loadJson(CacheKeys.profile);
+      if (cached is Map && cached['profile'] is Map) {
+        return Profile.fromJson(Map<String, dynamic>.from(cached['profile'] as Map));
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<Map<String, dynamic>?> getProfile({
     int? userId,
     int? profileId,
@@ -427,10 +472,15 @@ class ApiService {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data != null && data['success'] == true) {
-          // Cache the raw response payload for own profile
-          if (isOwnProfile) {
+          // Cache the raw response payload for own profile (strip huge base64 resume to avoid stalling SharedPreferences)
+          if (isOwnProfile && data['profile'] is Map) {
+            final safeProfile = Map<String, dynamic>.from(data['profile'] as Map);
+            final r = safeProfile['resumeUrl'];
+            if (r is String && r.startsWith('data:') && r.length > 4096) {
+              safeProfile['resumeUrl'] = 'data:cached-resume';
+            }
             await _cache.saveJson(CacheKeys.profile, {
-              'profile': data['profile'],
+              'profile': safeProfile,
               'score': data['score'],
               'qualifiesForLeaderboard': data['qualifiesForLeaderboard'],
               'items': data['items'],

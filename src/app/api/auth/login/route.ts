@@ -164,7 +164,8 @@ export const POST = withTransactionSecurity(async (request: Request) => {
         id: user.id,
         name: user.name,
         email: user.email,
-        profileId: user.profile?.id
+        profileId: user.profile?.id,
+        profileReady: user.profileReady,
       },
       admin: {
         isAdmin,

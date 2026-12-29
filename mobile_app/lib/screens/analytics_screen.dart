@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/profile.dart';
 import '../models/connection.dart';
 import '../models/card_item.dart';
+import '../core/motion/app_motion.dart';
 import '../services/api_service.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -25,12 +26,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   String _selectedRange = '30D'; // '7D', '30D', 'All'
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
+  Color get _textColor => _isLight ? const Color(0xFF101318) : Colors.white;
   Color get _subtitleColor =>
-      _isLight ? const Color(0xFF64748B) : Colors.white60;
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF13131F);
+      _isLight ? const Color(0xFF646B76) : Colors.white60;
+  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF14171E);
   Color get _borderColor => isLight
-      ? const Color(0xFFE2E8F0)
+      ? const Color(0xFFE4E9F2)
       : Colors.white.withValues(alpha: 0.08);
   bool get isLight => _isLight;
 
@@ -78,7 +79,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     if (_loading && _profile == null) {
       return Scaffold(
         backgroundColor:
-            _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F),
+            _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
         body: const Center(
           child: CircularProgressIndicator(color: Color(0xFF0052FF)),
         ),
@@ -89,11 +90,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final diamonds = _profile?.diamonds ?? '0';
     final connectionsCount = _connections.length;
     final totalLinks = _profile?.socials.length ?? 0;
-    final estimatedClicks = (taps * 1.8).round();
 
     return Scaffold(
       backgroundColor:
-          _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F),
+          _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       body: SafeArea(
         child: Column(
           children: [
@@ -139,7 +139,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           const SizedBox(width: 5),
                           Text(
                             'Back',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: _textColor,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -153,7 +153,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   // Title
                   Text(
                     'Analytics & Insights',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _textColor,
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
@@ -165,7 +165,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       color: isLight
-                          ? const Color(0xFFE2E8F0)
+                          ? const Color(0xFFE9EFF8)
                           : Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -191,7 +191,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                             ),
                             child: Text(
                               range,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: active ? Colors.white : _subtitleColor,
                                 fontSize: 11,
                                 fontWeight: active
@@ -210,13 +210,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
             // ── Scrollable Analytics Body ───────────────────────────────────
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: _fetchData,
-                color: const Color(0xFF0052FF),
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
+              child: SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Column(
@@ -243,7 +238,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           Expanded(
                             child: _buildMetricCard(
                               title: 'Link Clicks',
-                              value: '$estimatedClicks',
+                              value: '—',
                               subtext: '$totalLinks active links',
                               icon: Icons.touch_app_rounded,
                               iconColor: const Color(0xFF10B981),
@@ -280,8 +275,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
                       const SizedBox(height: 20),
 
-                      // ── 3. Traffic Channel Distribution ───────────────────
-                      _buildTrafficSourceCard(),
+                      // ── 3. Traffic Channel Distribution (only when real data exists) ──
+                      if (taps > 0) _buildTrafficSourceCard(),
 
                       if (_cards.isNotEmpty) ...[
                         const SizedBox(height: 20),
@@ -299,7 +294,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ],
                   ),
                 ),
-              ),
             ),
           ],
         ),
@@ -310,10 +304,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   // ── Hero Views Card with Interactive Bars ─────────────────────────────────
 
   Widget _buildHeroViewsCard(int taps) {
-    // Generate relative mock bars for the selected period
-    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final heights = [0.45, 0.65, 0.35, 0.90, 0.70, 0.85, 0.55];
-
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -340,56 +330,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 children: [
                   Text(
                     'Profile Views',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.inter(
                       color: _subtitleColor,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        '$taps',
-                        style: GoogleFonts.outfit(
-                          color: _textColor,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981)
-                              .withValues(alpha: isLight ? 0.12 : 0.22),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.arrow_upward_rounded,
-                              color: Color(0xFF10B981),
-                              size: 12,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '+24.8%',
-                              style: GoogleFonts.outfit(
-                                color: const Color(0xFF10B981),
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  TfAnimatedNumber(
+                    value: taps,
+                    style: GoogleFonts.inter(
+                      color: _textColor,
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                 ],
               ),
@@ -407,47 +362,24 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
             ],
           ),
-
-          const SizedBox(height: 24),
-
-          // Weekly Activity Bar Chart
-          SizedBox(
-            height: 110,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(days.length, (i) {
-                final heightFactor = heights[i];
-                final isPeak = heightFactor >= 0.85;
-
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: (80 * heightFactor).clamp(16.0, 80.0),
-                      decoration: BoxDecoration(
-                        color: isPeak
-                            ? const Color(0xFF0052FF)
-                            : (isLight
-                                ? const Color(0xFFE2E8F0)
-                                : Colors.white.withValues(alpha: 0.10)),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      days[i],
-                      style: GoogleFonts.outfit(
-                        color: isPeak ? _textColor : _subtitleColor,
-                        fontSize: 10.5,
-                        fontWeight:
-                            isPeak ? FontWeight.bold : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                );
-              }),
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            decoration: BoxDecoration(
+              color: isLight ? const Color(0xFFF4F7FC) : Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              taps == 0
+                  ? 'Your insights will appear as people interact with your card.'
+                  : 'Total verified views recorded across NFC taps, QR scans, and direct links.',
+              style: GoogleFonts.inter(
+                color: _subtitleColor,
+                fontSize: 13,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
             ),
           ),
         ],
@@ -486,7 +418,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _subtitleColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -505,7 +437,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           const SizedBox(height: 8),
           Text(
             value,
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _textColor,
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -516,7 +448,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             subtext,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _subtitleColor,
               fontSize: 10,
               fontWeight: FontWeight.w400,
@@ -548,7 +480,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         children: [
           Text(
             'Connection Sources',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _textColor,
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -596,7 +528,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         const SizedBox(width: 8),
                         Text(
                           c['name'] as String,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _textColor,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
@@ -606,7 +538,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ),
                     Text(
                       '$pctInt%',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         color: _textColor,
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
@@ -639,7 +571,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         children: [
           Text(
             'Link Engagement',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.inter(
               color: _textColor,
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -652,7 +584,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               child: Center(
                 child: Text(
                   'No social links added yet.',
-                  style: GoogleFonts.outfit(color: _subtitleColor, fontSize: 13),
+                  style: GoogleFonts.inter(color: _subtitleColor, fontSize: 13),
                 ),
               ),
             )
@@ -683,7 +615,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           children: [
                             Text(
                               social.platform,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _textColor,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -695,7 +627,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   : social.url,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 color: _subtitleColor,
                                 fontSize: 10.5,
                               ),
@@ -705,7 +637,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                       Text(
                         '$clickCount clicks',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.inter(
                           color: const Color(0xFF0052FF),
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -739,7 +671,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             children: [
               Text(
                 'Card Performance',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _textColor,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -747,7 +679,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
               Text(
                 '${_cards.length} Cards',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.inter(
                   color: _subtitleColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -796,7 +728,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   card.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     color: _textColor,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
@@ -815,7 +747,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   ),
                                   child: Text(
                                     'ACTIVE',
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       color: const Color(0xFF10B981),
                                       fontSize: 8.5,
                                       fontWeight: FontWeight.bold,
@@ -829,7 +761,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                             card.designation,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.inter(
                               color: _subtitleColor,
                               fontSize: 11,
                             ),
@@ -842,7 +774,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       children: [
                         Text(
                           '${card.scans} scans',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _textColor,
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
@@ -850,7 +782,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ),
                         Text(
                           '${card.views} views',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             color: _subtitleColor,
                             fontSize: 10,
                           ),

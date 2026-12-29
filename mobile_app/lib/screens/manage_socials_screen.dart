@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../core/design_system/design_system.dart';
+import '../core/motion/app_motion.dart';
 import '../models/profile.dart';
 import '../models/social_link.dart';
 import '../services/api_service.dart';
@@ -24,11 +26,11 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
   String _selectedPlatform = 'GitHub';
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
-  Color get _subtitleColor => _isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-  Color get _cardBg => _isLight ? Colors.white : const Color(0xFF131622);
-  Color get _cardBorder => _isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E2235);
-  Color get _inputBg => _isLight ? Colors.white : const Color(0xFF181B2C);
+  Color get _textColor => TfColors.textPrimary(context);
+  Color get _subtitleColor => TfColors.textSecondary(context);
+  Color get _cardBg => TfColors.background(context);
+  Color get _cardBorder => TfColors.border(context);
+  Color get _inputBg => TfColors.surfaceSecondary(context);
 
   static final Map<String, _PlatformConfig> _platforms = {
     'Instagram': _PlatformConfig(
@@ -370,7 +372,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                   children: [
                     Text(
                       'Choose Platform',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: _textColor,
@@ -386,7 +388,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                 const SizedBox(height: 12),
                 Expanded(
                   child: ListView(
-                    physics: const BouncingScrollPhysics(),
+                    physics: const ClampingScrollPhysics(),
                     children: _platforms.entries.map((entry) {
                       final name = entry.key;
                       final config = entry.value;
@@ -415,7 +417,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                         ),
                         title: Text(
                           name,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.inter(
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                             color: isSelected ? const Color(0xFF0052FF) : _textColor,
                           ),
@@ -456,7 +458,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                   children: [
                     Text(
                       'Social Links Help',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: _textColor,
@@ -472,7 +474,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                 const SizedBox(height: 14),
                 Text(
                   'Connected social links are displayed on your digital card, profile preview, and NFC tap destination. Anyone who visits your Tapfolio can tap to open your direct profile.',
-                  style: GoogleFonts.outfit(fontSize: 13.5, color: _subtitleColor, height: 1.4),
+                  style: GoogleFonts.inter(fontSize: 13.5, color: _subtitleColor, height: 1.4),
                 ),
                 const SizedBox(height: 16),
                 _buildHelpItem(Icons.touch_app_outlined, 'Instant Auto-Link', 'Enter your username and Tapfolio automatically generates the correct profile URL.'),
@@ -505,9 +507,9 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: _textColor)),
+                Text(title, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textColor)),
                 const SizedBox(height: 2),
-                Text(desc, style: GoogleFonts.outfit(fontSize: 12, color: _subtitleColor)),
+                Text(desc, style: GoogleFonts.inter(fontSize: 12, color: _subtitleColor)),
               ],
             ),
           ),
@@ -544,16 +546,11 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
     final activeConfig = _platforms[_selectedPlatform] ?? _platforms['GitHub']!;
 
     return Scaffold(
-      backgroundColor: _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF070913),
+      backgroundColor: _isLight ? const Color(0xFFF4F7FC) : const Color(0xFF0C0E12),
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _fetchProfile,
-          color: const Color(0xFF0052FF),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
+        child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,17 +622,17 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                 // ── 2. Screen Title & Subtitle ──────────────────────────────
                 Text(
                   'Manage Social Links',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _textColor,
                     fontSize: 26,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Add and manage your social profiles in one place.',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     color: _subtitleColor,
                     fontSize: 13.5,
                   ),
@@ -653,7 +650,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                     border: Border.all(color: _cardBorder),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.03),
+                        color: const Color(0xFF0052FF).withValues(alpha: 0.03),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -686,7 +683,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                               children: [
                                 Text(
                                   'Add New Social Link',
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: _textColor,
@@ -695,7 +692,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                 const SizedBox(height: 1),
                                 Text(
                                   'Share all your important profiles with your audience.',
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: _subtitleColor,
                                   ),
@@ -733,7 +730,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                   const SizedBox(width: 8),
                                   Text(
                                     _selectedPlatform,
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: _textColor,
@@ -765,10 +762,10 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                               child: TextField(
                                 controller: _handleController,
                                 onChanged: _onHandleChanged,
-                                style: GoogleFonts.outfit(fontSize: 13.5, color: _textColor),
+                                style: GoogleFonts.inter(fontSize: 13.5, color: _textColor),
                                 decoration: InputDecoration(
                                   hintText: activeConfig.placeholder,
-                                  hintStyle: GoogleFonts.outfit(
+                                  hintStyle: GoogleFonts.inter(
                                     fontSize: 13,
                                     color: _subtitleColor.withValues(alpha: 0.7),
                                   ),
@@ -805,10 +802,10 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                   Expanded(
                                     child: TextField(
                                       controller: _urlController,
-                                      style: GoogleFonts.outfit(fontSize: 13, color: _textColor),
+                                      style: GoogleFonts.inter(fontSize: 13, color: _textColor),
                                       decoration: InputDecoration(
                                         hintText: 'e.g. ${activeConfig.urlPrefix}username',
-                                        hintStyle: GoogleFonts.outfit(
+                                        hintStyle: GoogleFonts.inter(
                                           fontSize: 12.5,
                                           color: _subtitleColor.withValues(alpha: 0.7),
                                         ),
@@ -897,13 +894,13 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+                                color: const Color(0xFF0052FF).withValues(alpha: 0.08),
                                 shape: BoxShape.circle,
                               ),
                               alignment: Alignment.center,
                               child: const Icon(
                                 Icons.link_rounded,
-                                color: Color(0xFF6366F1),
+                                color: Color(0xFF0052FF),
                                 size: 20,
                               ),
                             ),
@@ -914,7 +911,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                 children: [
                                   Text(
                                     'Your Connected Links',
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       fontSize: 15,
                                       fontWeight: FontWeight.bold,
                                       color: _textColor,
@@ -923,7 +920,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                   const SizedBox(height: 1),
                                   Text(
                                     'These links will be visible on your Tapfolio profile.',
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: _subtitleColor,
                                     ),
@@ -940,7 +937,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                               ),
                               child: Text(
                                 '${socials.length} Links',
-                                style: GoogleFonts.outfit(
+                                style: GoogleFonts.inter(
                                   color: const Color(0xFF4F46E5),
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.bold,
@@ -964,7 +961,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                 const SizedBox(height: 10),
                                 Text(
                                   'No Connected Links Yet',
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.inter(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: _textColor,
@@ -973,7 +970,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   'Add your GitHub, LinkedIn, Instagram, or other socials above.',
-                                  style: GoogleFonts.outfit(fontSize: 12.5, color: _subtitleColor),
+                                  style: GoogleFonts.inter(fontSize: 12.5, color: _subtitleColor),
                                   textAlign: TextAlign.center,
                                 ),
                               ],
@@ -1027,7 +1024,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                         children: [
                                           Text(
                                             social.platform,
-                                            style: GoogleFonts.outfit(
+                                            style: GoogleFonts.inter(
                                               fontSize: 14.5,
                                               fontWeight: FontWeight.bold,
                                               color: _textColor,
@@ -1038,7 +1035,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                             social.handle.startsWith('@') || social.handle.startsWith('http')
                                                 ? social.handle
                                                 : '@${social.handle}',
-                                            style: GoogleFonts.outfit(
+                                            style: GoogleFonts.inter(
                                               fontSize: 12,
                                               color: _subtitleColor,
                                             ),
@@ -1059,7 +1056,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                                       ),
                                       child: Text(
                                         'Active',
-                                        style: GoogleFonts.outfit(
+                                        style: GoogleFonts.inter(
                                           color: const Color(0xFF059669),
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.bold,
@@ -1137,7 +1134,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                           children: [
                             Text(
                               'Tip',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: _isLight ? const Color(0xFF1E40AF) : const Color(0xFF93C5FD),
@@ -1146,7 +1143,7 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                             const SizedBox(height: 2),
                             Text(
                               'Drag the dots to reorder your links. The top links will appear first on your profile.',
-                              style: GoogleFonts.outfit(
+                              style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: _isLight ? const Color(0xFF1E40AF) : const Color(0xFF93C5FD),
                                 height: 1.35,
@@ -1159,12 +1156,36 @@ class _ManageSocialsScreenState extends State<ManageSocialsScreen> {
                   ),
                 ),
 
+                const SizedBox(height: 20),
+
+                // ── 6. Primary Done / Continue Button ───────────────────────
+                TfPressable(
+                  pressedScale: TfMotionMetrics.pressScaleButton,
+                  onTap: () => Navigator.maybePop(context),
+                  child: Container(
+                    width: double.infinity,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0052FF),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Continue',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+
                 // Safe bottom padding for floating navigation bar
                 const SizedBox(height: 100),
               ],
             ),
           ),
-        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/design_system/design_system.dart';
+import '../core/motion/app_motion.dart';
 import '../models/profile.dart';
 import '../models/card_item.dart';
 import '../services/api_service.dart';
@@ -10,7 +11,6 @@ import '../features/card_export/models/profile_share_data.dart';
 import '../features/card_export/widgets/share_via_qr_modal.dart';
 import 'notification_screen.dart';
 import 'profile_view_screen.dart';
-import 'connections_screen.dart';
 import 'manage_socials_screen.dart';
 import 'analytics_screen.dart';
 import 'manage_cards_screen.dart';
@@ -31,7 +31,8 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with SingleTickerProviderStateMixin {
   final ApiService _apiService = ApiService();
 
   Profile? _profile;
@@ -42,37 +43,84 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // Discover Connections Controller
   late final DiscoverConnectionsController _discoverCtrl;
+  late final AnimationController _entranceCtrl;
 
   bool get _isLight => Theme.of(context).brightness == Brightness.light;
-  Color get _textColor => _isLight ? const Color(0xFF0F172A) : Colors.white;
-  Color get _subtitleColor =>
-      _isLight ? const Color(0xFF64748B) : Colors.white60;
 
   @override
   void initState() {
     super.initState();
+    _entranceCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
     _discoverCtrl = DiscoverConnectionsController(apiService: _apiService);
     _discoverCtrl.addListener(() {
       if (mounted) setState(() {});
     });
+    // Hydrate immediately from cache so Home never blocks on a blank spinner
+    final cached = _apiService.getCachedProfile();
+    if (cached != null) {
+      _profile = cached;
+      _loading = false;
+      _discoverCtrl.setProfile(cached);
+      _entranceCtrl.forward();
+    }
     _loadDashboardData();
   }
 
+  @override
+  void dispose() {
+    _entranceCtrl.dispose();
+    _discoverCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _stagger(int index, Widget child) {
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduced) return child;
+    final start = (index * 0.12).clamp(0.0, 0.6);
+    final end = (start + 0.45).clamp(0.0, 1.0);
+    final anim = CurvedAnimation(
+      parent: _entranceCtrl,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+    return FadeTransition(
+      opacity: anim,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.05),
+          end: Offset.zero,
+        ).animate(anim),
+        child: child,
+      ),
+    );
+  }
+
   Future<void> _loadDashboardData() async {
-    setState(() => _loading = true);
-    await Future.wait([
-      _fetchProfile(),
-      _fetchActiveCard(),
-      _fetchConnections(),
-      _fetchUnreadNotifications(),
-    ]);
-    // Initialize discover controller after profile is fetched
-    if (_profile != null) {
-      _discoverCtrl.setProfile(_profile!);
+    if (_profile == null && mounted) {
+      setState(() => _loading = true);
     }
-    if (mounted) {
-      setState(() => _loading = false);
+    try {
+      // Load profile first without blocking on secondary calls
+      await _fetchProfile().timeout(const Duration(seconds: 15));
+      if (_profile != null) {
+        _discoverCtrl.setProfile(_profile!);
+      }
+    } catch (e) {
+      debugPrint('[DASHBOARD] _loadDashboardData profile error: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+        if (_profile != null && _entranceCtrl.value == 0) {
+          _entranceCtrl.forward();
+        }
+      }
     }
+    // Load secondary sections non-blocking in the background
+    _fetchActiveCard();
+    _fetchConnections();
+    _fetchUnreadNotifications();
   }
 
   Future<void> _fetchProfile() async {
@@ -97,7 +145,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _fetchActiveCard() async {
     try {
       final cardRes = await _apiService.getCards();
-      if (cardRes != null && cardRes['activeCard'] != null) {
+      if (cardRes['activeCard'] != null) {
         if (mounted) {
           setState(() {
             _activeCard = cardRes['activeCard'] as CardItem;
@@ -265,13 +313,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  void _openConnectionsScreen() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const ConnectionsScreen(),
+  void _openCardOptionsMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: TfColors.background(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(TfRadius.xl)),
       ),
-    ).then((_) => _fetchConnections());
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(TfSpacing.lg, TfSpacing.md, TfSpacing.lg, TfSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: TfSpacing.md),
+                  decoration: BoxDecoration(
+                    color: TfColors.borderStrong(context),
+                    borderRadius: TfRadius.pillAll,
+                  ),
+                ),
+                TfGroupedList(
+                  children: [
+                    TfListRow(
+                      title: 'Refresh data',
+                      subtitle: 'Sync latest profile and card status',
+                      icon: Icons.refresh_rounded,
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _loadDashboardData();
+                      },
+                    ),
+                    TfListRow(
+                      title: 'Manage cards',
+                      subtitle: 'Create, switch, or edit NFC cards',
+                      icon: Icons.credit_card_outlined,
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _openManageCards();
+                      },
+                    ),
+                    TfListRow(
+                      title: 'Preview public profile',
+                      subtitle: 'Open your live Tapfolio link',
+                      icon: Icons.open_in_new_rounded,
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _openProfilePreview();
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _openManageSocials() {
@@ -295,75 +397,105 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _buildLoadingSkeleton(BuildContext context) {
+    return Scaffold(
+      backgroundColor: TfColors.surfaceSecondary(context),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            DashboardTopBar(
+              unreadNotifications: 0,
+              onNotificationTap: _openNotifications,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(TfSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const TfSkeletonBox(
+                          width: 48,
+                          height: 48,
+                          shape: BoxShape.circle,
+                        ),
+                        const SizedBox(width: 12),
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TfSkeletonBox(width: 148, height: 14),
+                            SizedBox(height: 6),
+                            TfSkeletonBox(width: 100, height: 10),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    AspectRatio(
+                      aspectRatio: 1.66,
+                      child: TfSkeletonBox(
+                        width: double.infinity,
+                        height: 200,
+                        borderRadius: TfRadius.xlAll,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TfSkeletonBox(
+                      height: 92,
+                      width: double.infinity,
+                      borderRadius: TfRadius.lgAll,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: List.generate(4, (i) {
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+                            child: TfSkeletonBox(
+                              height: 60,
+                              borderRadius: TfRadius.mdAll,
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return Scaffold(
-        backgroundColor:
-            _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F),
-        body: const Center(
-          child: CircularProgressIndicator(color: Color(0xFF0052FF)),
-        ),
-      );
+      return _buildLoadingSkeleton(context);
     }
 
     if (_profile == null) {
       return Scaffold(
-        backgroundColor:
-            _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F),
+        backgroundColor: TfColors.surfaceSecondary(context),
         body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.cloud_off_rounded,
-                    color: Color(0xFF64748B),
-                    size: 56,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Unable to load your profile',
-                    style: GoogleFonts.outfit(
-                      color: _textColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Please check your connection and pull down to refresh.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(
-                      color: _subtitleColor,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton.icon(
-                    onPressed: _loadDashboardData,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: Text(
-                      'Retry',
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0052FF),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ],
+          bottom: false,
+          child: Column(
+            children: [
+              DashboardTopBar(
+                unreadNotifications: _unreadNotifications,
+                onNotificationTap: _openNotifications,
               ),
-            ),
+              Expanded(
+                child: TfErrorState(
+                  title: 'Unable to load your profile',
+                  message: 'Check your connection and try again.',
+                  onRetry: _loadDashboardData,
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -375,89 +507,99 @@ class _DashboardScreenState extends State<DashboardScreen> {
         : '${_apiService.baseUrl}/connect/${p.username}';
 
     return Scaffold(
-      backgroundColor:
-          _isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0A0F),
+      backgroundColor: _isLight ? TfColors.surfaceSecondaryLight : TfColors.backgroundDark,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _loadDashboardData,
-          color: const Color(0xFF0052FF),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
+        child: Column(
+          children: [
+            // Pinned compact header (no pull-to-refresh spacer or overscroll gap)
+            DashboardTopBar(
+              unreadNotifications: _unreadNotifications,
+              onNotificationTap: _openNotifications,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── 1. App Header (Tapfolio + Notification Bell) ────────────
-                DashboardTopBar(
-                  unreadNotifications: _unreadNotifications,
-                  onNotificationTap: _openNotifications,
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: TfSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Refined Profile Overview + compact QR action
+                    _stagger(
+                      0,
+                      HeroIdentityQrCard(
+                        name: p.name.isNotEmpty
+                            ? p.name
+                            : ((_activeCard?.name.isNotEmpty == true &&
+                                    _activeCard!.name.toLowerCase() != 'my card')
+                                ? _activeCard!.name
+                                : 'Tapfolio User'),
+                        avatar: _activeCard?.avatar ?? p.avatar,
+                        baseUrl: _apiService.baseUrl,
+                        publicUrl: publicLink,
+                        isOnline: p.isOnline,
+                        onProfileTap: _openProfilePreview,
+                        onQrTap: _openDirectQrDialog,
+                      ),
+                    ),
+
+                    // 2. Centerpiece 3D Interactive NFC Identity Card + Management
+                    _stagger(
+                      1,
+                      MyCardPreviewCard(
+                        profile: p,
+                        card: _activeCard,
+                        isLeadCaptureEnabled: _leadCaptureEnabled,
+                        onToggleLeadCapture: (val) {
+                          setState(() => _leadCaptureEnabled = val);
+                          if (_activeCard != null) {
+                            _apiService.toggleCardLeadCapture(_activeCard!.id, val);
+                          }
+                        },
+                        onPreviewTap: _openProfilePreview,
+                        onOptionsTap: _openCardOptionsMenu,
+                        onAddSocialTap: _openManageSocials,
+                      ),
+                    ),
+
+                    // 3. Modern Tactile Quick Actions
+                    _stagger(
+                      2,
+                      PrimaryActionGrid(
+                        onShareTap: _openShareDialog,
+                        onAnalyticsTap: _openAnalytics,
+                        onPreviewTap: _openProfilePreview,
+                        onManageCardsTap: _openManageCards,
+                      ),
+                    ),
+
+                    // 4. Discover Connections
+                    _stagger(
+                      3,
+                      DiscoverConnectionsRow(
+                        discoverUsers: _discoverCtrl.discoverUsers,
+                        connectedUserIds: _discoverCtrl.connectedUserIds,
+                        connectingUserIds: _discoverCtrl.connectingUserIds,
+                        baseUrl: _apiService.baseUrl,
+                        isLoading: _loading && _discoverCtrl.discoverUsers.isEmpty,
+                        onViewAllTap: _openDiscoverConnectionsScreen,
+                        onUserTap: _onDiscoverUserSelected,
+                        onConnectTap: (user) => _discoverCtrl.connectUser(user, context),
+                      ),
+                    ),
+
+                    // 5. Modern Deep-Cobalt Quick Share Card
+                    _stagger(
+                      4,
+                      InstantShareBanner(
+                        onShareNowTap: _openDirectQrDialog,
+                      ),
+                    ),
+                  ],
                 ),
-
-                const SizedBox(height: 4),
-
-                // ── 2. Hero Identity & Live Interactive Mini QR ─────────────
-                HeroIdentityQrCard(
-                  name: p.name.isNotEmpty
-                      ? p.name
-                      : ((_activeCard?.name.isNotEmpty == true &&
-                              _activeCard!.name.toLowerCase() != 'my card')
-                          ? _activeCard!.name
-                          : 'Tapfolio User'),
-                  avatar: _activeCard?.avatar ?? p.avatar,
-                  baseUrl: _apiService.baseUrl,
-                  publicUrl: publicLink,
-                  isOnline: p.isOnline,
-                  onProfileTap: _openProfilePreview,
-                  onQrTap: _openDirectQrDialog,
-                ),
-
-                // ── 3. My Card Preview Container (Dual-Tone Card) ───────────
-                MyCardPreviewCard(
-                  profile: p,
-                  card: _activeCard,
-                  isLeadCaptureEnabled: _leadCaptureEnabled,
-                  onToggleLeadCapture: (val) {
-                    setState(() => _leadCaptureEnabled = val);
-                    if (_activeCard != null) {
-                      _apiService.toggleCardLeadCapture(_activeCard!.id, val);
-                    }
-                  },
-                  onPreviewTap: _openProfilePreview,
-                  onOptionsTap: _openManageCards,
-                  onAddSocialTap: _openManageSocials,
-                ),
-
-                // ── 4. Primary Actions Grid (Share, Analytics, Preview, Cards) ─
-                PrimaryActionGrid(
-                  onShareTap: _openShareDialog,
-                  onAnalyticsTap: _openAnalytics,
-                  onPreviewTap: _openProfilePreview,
-                  onManageCardsTap: _openManageCards,
-                ),
-
-                // ── 5. Discover Connections Section ─────────────────────────
-                DiscoverConnectionsRow(
-                  discoverUsers: _discoverCtrl.discoverUsers,
-                  connectedUserIds: _discoverCtrl.connectedUserIds,
-                  connectingUserIds: _discoverCtrl.connectingUserIds,
-                  baseUrl: _apiService.baseUrl,
-                  isLoading: _loading && _discoverCtrl.discoverUsers.isEmpty,
-                  onViewAllTap: _openDiscoverConnectionsScreen,
-                  onUserTap: _onDiscoverUserSelected,
-                  onConnectTap: (user) => _discoverCtrl.connectUser(user, context),
-                ),
-
-                // ── 6. Instant Share Promo Banner (Direct QR & URL Link) ────
-                InstantShareBanner(
-                  onShareNowTap: _openDirectQrDialog,
-                ),
-
-                const SizedBox(height: 36),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
